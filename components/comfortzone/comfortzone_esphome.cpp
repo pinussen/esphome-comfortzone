@@ -510,6 +510,10 @@ namespace esphome::comfortzone
 
 #ifdef USE_API
     // Services exposed to Home Assistant are declared here
+#if HP_PROTOCOL == HP_PROTOCOL_2_50
+    register_service(&ComfortzoneComponent::set_holiday_days, "set_holiday_days", {"days"});
+    register_service(&ComfortzoneComponent::set_heating_curve, "set_heating_curve", {"curve"});
+#endif
     register_service(&ComfortzoneComponent::set_sensor_offset, "set_sensor_offset",
                      {"sensor_num", "offset"});
     register_service(&ComfortzoneComponent::override_indoor_temperature, "override_indoor_temperature",
@@ -968,6 +972,18 @@ namespace esphome::comfortzone
     ESP_LOGI(TAG, "Debugging enabled, forwarding to %s:%d for %d seconds", ip.c_str(), port_i, timeout_i);
   }
 
+#if HP_PROTOCOL == HP_PROTOCOL_2_50
+  void ComfortzoneComponent::set_holiday_days(int32_t days)
+  {
+    request_write(comfortzone_heatpump::WriteKind::HOLIDAY_DAYS, days);
+  }
+
+  void ComfortzoneComponent::set_heating_curve(float curve)
+  {
+    request_write(comfortzone_heatpump::WriteKind::HEATING_CURVE, curve);
+  }
+#endif
+
   void ComfortzoneComponent::set_sensor_offset(float sensor_num, float temp_offset)
   {
     if (!std::isfinite(sensor_num) || sensor_num < 0 || sensor_num > 7 || std::floor(sensor_num) != sensor_num) {
@@ -1017,6 +1033,7 @@ namespace esphome::comfortzone
     if (last_write_result_) last_write_result_->publish_state("Waiting for bus");
 #endif
     pending_write_ = true;
+    pending_te3_offset_ = kind == comfortzone_heatpump::WriteKind::SENSOR_OFFSET && sensor == 3;
     pending_offset_override_ = false;
     pending_write_kind_ = kind;
     pending_write_value_ = value;
@@ -1027,6 +1044,17 @@ namespace esphome::comfortzone
   void ComfortzoneComponent::finish_write()
   {
     if (!pending_write_ || heatpump_->write_busy()) return;
+    if (pending_te3_offset_ && heatpump_->write_result() == comfortzone_heatpump::WriteResult::SUCCESS) {
+      const float offset = comfortzone_heatpump::sensor_offset_tenths(pending_write_value_) / 10.0f;
+      if (te3_offset_) id(te3_offset_) = offset;
+      if (pending_offset_override_) {
+        last_indoor_temperature_override_ = esphome::millis();
+        has_indoor_override_ = true;
+      }
+#ifdef USE_SENSOR
+      if (sensors_te3_indoor_temp_offset_) sensors_te3_indoor_temp_offset_->publish_state(offset);
+#endif
+    }
     pending_write_ = false;
 #if HP_PROTOCOL == HP_PROTOCOL_1_7 && defined(USE_TIME)
     if (clock_sync_.active())
@@ -1049,14 +1077,6 @@ namespace esphome::comfortzone
     if (entity) {
       entity->target_temperature = std::round(pending_write_value_ * 10.0f) / 10.0f;
       entity->publish_state();
-    }
-#endif
-#if defined(USE_API) && defined(USE_SENSOR)
-    if (pending_offset_override_ && te3_offset_ && sensors_te3_indoor_temp_offset_) {
-      id(te3_offset_) = pending_write_value_;
-      sensors_te3_indoor_temp_offset_->publish_state(pending_write_value_);
-      last_indoor_temperature_override_ = esphome::millis();
-      has_indoor_override_ = true;
     }
 #endif
   }

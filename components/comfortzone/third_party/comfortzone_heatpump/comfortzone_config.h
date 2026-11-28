@@ -8,6 +8,7 @@
 #define HP_PROTOCOL_2_50 250
 
 #ifndef HP_PROTOCOL
+// Default to 1.6 unless the build selects another protocol.
 #define HP_PROTOCOL HP_PROTOCOL_1_6
 #endif
 

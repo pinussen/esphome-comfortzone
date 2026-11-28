@@ -35,6 +35,12 @@ Do not substitute either for the daily electrical input sensors in HA Energy.
 - A single asynchronous write at a time: up to 15 seconds waiting for a safe bus gap,
   then 200 ms for acknowledgement. Values are not confirmed merely because a request
   was queued. No automatic resend after a missing acknowledgement.
+- Protocol 2.50 exposes the HA actions `set_holiday_days` (0 disables holiday
+  reduction, 1–365 sets its duration) and `set_heating_curve` (0.0–25.5).
+  The holiday register was identified on an EX35. [Upstream library evidence](https://github.com/qix67/comfortzone_heatpump/pull/21)
+- On protocols with a mapped TE3 calibration register, a successful manual
+  sensor-3 write updates the stored indoor offset used by subsequent overrides.
+  Protocol 1.70 has no verified write address for this calibration.
 - Bounded UDP frame/raw-UART diagnostics and offline PCAP analysis.
 
 The user confirmed that the change from 32 to 29.1 °C was made deliberately in

@@ -40,6 +40,13 @@ bool comfortzone_heatpump::begin_write(WriteKind kind, float value, uint16_t sen
     case WriteKind::FAN_SPEED: accepted = set_fan_speed(static_cast<uint8_t>(value)); break;
     case WriteKind::EXTRA_HOT_WATER: accepted = set_extra_hot_water(value != 0); break;
     case WriteKind::HEATING_CURVE: accepted = set_heating_curve(value); break;
+    case WriteKind::HOLIDAY_DAYS:
+      if (value < 0 || value > 365 || value != std::floor(value)) {
+        std::snprintf(last_message, sizeof(last_message), "Holiday days must be an integer from 0 to 365");
+      } else {
+        accepted = set_holiday_days(static_cast<uint16_t>(value));
+      }
+      break;
     case WriteKind::HOUR: accepted = set_hour(static_cast<uint8_t>(value)); break;
     case WriteKind::MINUTE: accepted = set_minute(static_cast<uint8_t>(value)); break;
     case WriteKind::HOT_WATER_PRIORITY:

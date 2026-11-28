@@ -131,6 +131,7 @@ int main(int argc, char **argv) {
     assert(!hp.begin_write(Kind::ROOM_TEMPERATURE, std::numeric_limits<float>::quiet_NaN()));
     assert(!hp.begin_write(Kind::ROOM_TEMPERATURE, 51));
     assert(!hp.begin_write(Kind::SENSOR_OFFSET, 0, 8));
+    assert(!hp.begin_write(Kind::HOLIDAY_DAYS, 1));
     // Unmapped registers must fail without sending guessed addresses.
     assert(!hp.begin_write(Kind::SENSOR_OFFSET, -1.5f, 3));
   }

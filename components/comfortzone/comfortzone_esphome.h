@@ -169,6 +169,10 @@ class EspHomeRS485Interface;
     void debug_direction();
     void debug_read_probe(float requested_mode);
     void debug_tx_pad();
+#if HP_PROTOCOL == HP_PROTOCOL_2_50
+    void set_holiday_days(int32_t days);
+    void set_heating_curve(float curve);
+#endif
     void set_sensor_offset(float sensor_num, float temp_offset); // sensor: [0:7], offset in °C (-10.0° -> 10.0°)
     void override_indoor_temperature(float temp);
     void enable_fireplace_mode();
@@ -325,6 +329,7 @@ class EspHomeRS485Interface;
 
     comfortzone_heatpump *heatpump_{nullptr};
     bool pending_write_{false};
+    bool pending_te3_offset_{false};
     bool pending_offset_override_{false};
     comfortzone_heatpump::WriteKind pending_write_kind_{comfortzone_heatpump::WriteKind::ROOM_TEMPERATURE};
     float pending_write_value_{0};
