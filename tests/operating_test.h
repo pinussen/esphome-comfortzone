@@ -90,6 +90,30 @@ __attribute__((noinline)) inline void test_operating() {
     observed.status(unknown,300); observed.power(300,2400,0,2400,800,400);
     assert(observed.result(400).mode==CZMD_UNKNOWN);
   }
+  {
+    ComfortzoneOperating170 cold;
+    for (byte destination : {byte(0x2a), byte(0x2e)}) {
+      const byte profile[] = {0x38, destination, 0, 0, 0x10};
+      cold.status(profile, 100);
+      cold.power(477, 3452, 0, 3452, 1407, 200);
+      auto r = cold.result(200);
+      const bool heating = destination == 0x2a;
+      assert(r.mode == (heating ? CZMD_ROOM_HEATING : CZMD_HOT_WATER));
+      assert(r.heating_input == (heating ? 1407 : 0));
+      assert(r.water_input == (heating ? 0 : 1407));
+      cold.power(477, 3452, 500, 3952, 1407, 250);
+      r = cold.result(250);
+      assert(r.input_power == 1407 && std::isnan(r.heating_input) && std::isnan(r.water_input));
+    }
+    for (const auto &profile : std::vector<std::vector<byte>>{
+           {0x38,0x2c,0,0,0x10}, {0x38,0x3a,0,0,0x10}, {0x38,0x3e,0,0,0x10},
+           {0x38,0x2a,0,0,0x16}, {0x38,0x2e,1,0,0x10}}) {
+      cold.status(profile.data(), 300);
+      cold.power(477, 3452, 0, 3452, 1407, 400);
+      const auto r = cold.result(400);
+      assert(r.mode == CZMD_UNKNOWN && std::isnan(r.heating_input) && std::isnan(r.water_input));
+    }
+  }
   const byte heat[] = {0x28,0x2a,0,0,0x10};
   const byte water[] = {0x28,0x2e,0,0,0x10};
   const byte transition[] = {0x28,0xae,0,0,0x10};

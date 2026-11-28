@@ -55,6 +55,17 @@ class CounterSearchTest(unittest.TestCase):
 
 
 class AllocationAuditTest(unittest.TestCase):
+    def test_cold_profiles_keep_mixed_power_unallocated(self):
+        for raw, reason in [('382a000010', 'heating'), ('382e000010', 'hot_water'),
+                            ('383a000010', 'unmapped_profile'), ('383e000010', 'unmapped_profile')]:
+            with self.subTest(raw=raw):
+                model = Model(retain_pair=True)
+                model.update_status(0, bytes.fromhex(raw))
+                model.update_power(1, [477, 3452, 0, 3452, 1407])
+                self.assertEqual(model.reason(1), reason)
+                model.update_power(2, [477, 3452, 500, 3952, 1407])
+                self.assertEqual(model.reason(2), 'unmapped_profile' if reason == 'unmapped_profile' else 'heater_active')
+
     def test_late_status_pair_loses_allocation_not_total(self):
         m=Model()
         m.update_status(0,bytes.fromhex('282a000010'))

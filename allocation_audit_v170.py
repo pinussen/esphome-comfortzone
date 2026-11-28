@@ -16,6 +16,7 @@ from pcap_decode_v170 import Frame,PREFIX,packets,valid_frame
 def profile(raw):
     if not raw or raw[2:]!=bytes((0,0,0x10)):return None
     first,second=raw[:2]
+    if first==0x38:return {0x2a:'heating',0x2e:'hot_water'}.get(second)
     if first==0x20 and second not in (8,0x2a):return None
     if first==0x30 and second!=0x2a:return None
     if first==0x23 and second not in (8,0x2a,0x2e):return None

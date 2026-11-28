@@ -104,6 +104,14 @@ private:
         // 02D7 and positive actual frequency/input/output. 20/08 pairs are
         // all zero. Accept these two observed profiles only; the meaning of
         // first-byte bit 08 is still unknown (not a compressor-running bit).
+        if (status_[2] != 0 || status_[3] != 0 || status_[4] != 0x10) return CZMD_UNKNOWN;
+        // Cold-weather EX50 observations: 38/2A had positive heating requests
+        // only; 38/2E coincided with increases in the tank energy counter.
+        if (status_[0] == 0x38) {
+            if (status_[1] == 0x2a) return CZMD_ROOM_HEATING;
+            if (status_[1] == 0x2e) return CZMD_HOT_WATER;
+            return CZMD_UNKNOWN;
+        }
         if (status_[0] == 0x20 && status_[1] != 0x08 && status_[1] != 0x2a)
             return CZMD_UNKNOWN;
         // Week capture: 23/2A and 30/2A heating; 23/2E water.
@@ -111,8 +119,7 @@ private:
         if (status_[0] == 0x30 && status_[1] != 0x2a) return CZMD_UNKNOWN;
         if (status_[0] == 0x23 && status_[1] != 0x08 && status_[1] != 0x2a && status_[1] != 0x2e)
             return CZMD_UNKNOWN;
-        if ((status_[0] != 0x23 && status_[0] != 0x30 && status_[0] != 0x20 && status_[0] != 0x28 && status_[0] != 0x2b) || status_[2] != 0 ||
-            status_[3] != 0 || status_[4] != 0x10) return CZMD_UNKNOWN;
+        if (status_[0] != 0x23 && status_[0] != 0x30 && status_[0] != 0x20 && status_[0] != 0x28 && status_[0] != 0x2b) return CZMD_UNKNOWN;
         switch (status_[1]) {
             case 0x08: return CZMD_IDLE;
             case 0x2a: return CZMD_ROOM_HEATING;

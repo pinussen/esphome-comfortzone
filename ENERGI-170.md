@@ -179,3 +179,17 @@ from elapsed time, plus CRC/source separation and reset handling.
 The practical next step is deploying the tested pairing-retention fix and
 comparing **new increments over the same interval**. Existing daily deficits
 will remain; waiting alone or renaming heat counters does not fill them.
+
+## Cold-weather allocation on 2026-11-28
+
+Four paired EX50 observations of `382a000010` had a heating request, zero
+water request, 1324–1571 W compressor input and zero heater power. In a
+50-minute run the hot-water heat counter held steady and the tank cooled by
+0.5 °C. Four runs of `382e000010` accounted for a 3.09 kWh increase in the
+hot-water heat counter. The evening run raised the tank from 51.6 to 53.0 °C.
+
+The first status byte switched between `28` and `38` at +0.5 and −0.5 °C
+on the pump’s outdoor sensor on both November 26 and 28. Firmware recognizes
+the two exact five-byte profiles using the usual fresh status/power pairing.
+A positive heater reading still leaves compressor allocation unknown.
+`383a000010` and `383e000010` remain candidates for passive capture.
