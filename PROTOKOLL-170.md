@@ -1062,3 +1062,70 @@ Kl. 06.05.49 var utgångsordet fortfarande `3103` med 500 W tillskott
 och varmvattenutgången av. Kl. 06.06.04 var ordet `3121` med
 varmvattenutgången på. Vid nedvarvning syntes även omvänd ordning.
 Utgångar, behov och uppmätt effekt behöver alltså kunna visas var för sig.
+
+### Startförlopp i inspelningarna
+
+Följande hypoteser används enbart i analysverktygen. Underlaget är samma
+sju inspelningar. I 149 985 kända utgångsord var bit `0100` alltid satt när
+kompressorbiten `0001` var satt. I 608 ord var bara den första av dessa
+båda bitar satt. Vi kallar den kombinationen möjlig startförberedelse.
+Det är antal prov. Samma start kan ge flera prov.
+
+Av 530 sådana kombinationer med ett närliggande svar på `01:0365` visade
+527 råvärdet 200. Av 526 med en konsekvent effektavläsning inom två
+sekunder visade 520 stillastående kompressor och sex pågående drift.
+Fyra avläsningar saknade en konsekvent effektbild. Ett enstaka
+förberedelseprov räcker alltså inte för att avgöra om en start lyckas.
+
+| Bank 01 | Avläsning | Belägg och begränsning |
+|---|---|---|
+| `0365` | U16 LE, möjligt ventilläge | Samma relativa plats som det andra expansionsventilläget i 1.60. Enheten är okänd |
+| `0367` | U8, 0–10 s | När föregående tid var längre än provintervallet låg positivt läge kvar i 6 531 av 6 531 par. Själva tidräkningen avvek i sju par |
+| `0368` | U8, 0–30 s | Med positivt läge i båda ändarna, föregående `036c` noll och föregående `0368` positiv räknade den ned till minst noll i samtliga 1 443 par |
+| `036c` | U8, 0–5 s | Värdet 5 förekommer även i vila. När både läge och tid var positiva hade alla 436 prov läge 200 och stillastående kompressor |
+
+Vid 367 övergångar från positiv `036c` till noll med positivt läge vid båda
+ändarna följde kompressorns nya driftsekunder i 363 fall uttrycket
+`max(0, förflutna sekunder − föregående 036c − 1)`. Det är en observerad
+fördröjning. Den används inte för att styra en start.
+Samma intervallkrav gäller som för delräknarna ovan.
+Se `candidate_startup` i avkodaren och `startup_evidence` i diagnostiken.
+
+### Möjlig styrsignal till cirkulationspumpen
+
+En annan observation rör `01:02c9`. Detta fält kommer i **samma svar
+som effekten**. I 150 087 svar hittades bara tre värden.
+
+| Råvärde | Trolig styrsignal | Antal svar | Samtidig observation |
+|---|---|---:|---|
+| 300 | 30 % | 64 813 | Inga svar med kompressoreffekt, kompressorfrekvens eller tillskott |
+| 550 | 55 % | 8 101 | Varmvatten, även vid drift med enbart elpatron |
+| 1 000 | 100 % | 77 173 | Husvärmekrets, även vid väntan och under avfrostning |
+
+Inställningen `00:033a` låg samtidigt på 1 000 vid varje avläsning.
+De närliggande fälten `00:033c` och `00:03e8` låg på 300 respektive 550.
+I EX50 G2-manualen från 2018 anges 30–100 procent för UV Pumphastighet
+i avsnitt 14.1. Ingen har ändrat parametrarna som del av testet. Vi vet
+ännu inte om signalen verkligen är en hastighetsorder. Varken flöde
+eller fysiskt varvtal kan utläsas ur den här jämförelsen.
+
+I 117 284 par med känt utgångsord inom två sekunder gällde exakt att
+`02c9 = 550` när varmvattenbiten `0145 & 20` var satt och endast då.
+Det gav 4 948 positiva par. Med samma klassning i intervallets ändpunkter
+stämde fördelningen enligt värmeresterna i 2 291 varmvattenintervall och
+20 216 övriga intervall. Nollfall utan information uteslöts som ovan.
+De fem nya inspelningarna från kvällen gav enbart värdet 1 000. De
+bekräftar därför bara det fallet.
+
+För avkodning finns `candidate_circulation_command_pct`. Ändras en
+inställning kan denna koppling till driftsätt försvinna helt. Därför
+prövas fördelningen bara i efterhand med inspelningar från den här
+anläggningen. Se [jämförelsen mot värmeräknarna](ENERGI-170.md#circulation-command-experiment).
+
+### Tryck och temperatur
+
+För de 477 olika råtemperaturerna i `01:02cb` gav `01:02cd` alltid
+samma tryck vid samma temperatur i samtliga 150 087 prov. Det är
+förenligt med en beräkning eller en tabell. Två oberoende givare är
+inte bekräftade. Använd därför larmloggen för att identifiera ett
+trycklarm. En tröskel på detta uppskattade tryck har inte verifierats.

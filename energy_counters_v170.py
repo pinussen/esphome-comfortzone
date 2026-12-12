@@ -10,10 +10,12 @@ from functools import lru_cache
 import json
 from pathlib import Path
 from pcap_decode_v170 import Frame, PREFIX, packets, valid_frame
+from subcounters_v170 import circulation_raw
 
 COUNTERS = ('compressor', 'additional', 'hot_water')
 CHANNELS = ('input', 'output', 'heater', 'total', 'water_input', 'water_output',
-            'water_input_recent', 'water_output_recent', 'water_heater_candidate')
+            'water_input_recent', 'water_output_recent', 'water_heater_candidate',
+            'water_heat_by_command_candidate', 'unclassified_heat_by_command')
 
 
 class Accumulator:
@@ -55,8 +57,16 @@ def window(start, end):
 def comparisons(windows):
     """Quantify competing interpretations, including heater-only water windows."""
     usable = [w for w in windows if w['coverage'] >= .98]
+    # Compare both routing hypotheses over identical intervals. Include
+    # either prediction so false positives are not hidden by the selection.
+    comparable = [w for w in usable if w['integrated_kwh']['unclassified_heat_by_command'] == 0
+                  and (w['counter_delta_kwh']['hot_water'] > 0 or
+                       w['integrated_kwh']['water_heat_by_command_candidate'] > 0 or
+                       w['integrated_kwh']['water_output_recent'] > 0 or
+                       w['integrated_kwh']['water_heater_candidate'] > 0)]
     groups = {
         'coverage_at_least_98pct': usable,
+        'circulation_comparable': comparable,
         'water_dominant': [w for w in usable if w['integrated_kwh']['water_output_recent'] > .05
             and w['integrated_kwh']['water_output_recent'] >= .95*w['integrated_kwh']['output']],
     }
@@ -69,6 +79,8 @@ def comparisons(windows):
             'additional_vs_heater': ('additional', ('heater',)),
             'water_vs_electricity': ('hot_water', ('water_input_recent','water_heater_candidate')),
             'water_vs_heat': ('hot_water', ('water_output_recent','water_heater_candidate'))}
+        if name == 'circulation_comparable':
+            hypotheses['water_vs_command_heat'] = ('hot_water', ('water_heat_by_command_candidate',))
         scores = {}
         for hypothesis, (counter, channels) in hypotheses.items():
             measured = [w['counter_delta_kwh'][counter] for w in rows]
@@ -111,8 +123,11 @@ def report(stream, window_s=1800, max_gap_s=45):
                 # 0E is an offline heater-only water hypothesis. Report this
                 # separately; it is not a verified production bit or HA state.
                 water_heater = recent and previous[1][1] in (0x0e,0x2c,0x2e)
+                duty = circulation_raw(f)
+                routed = duty in (550, 1000) and total == output + heater
                 e['acc'].power(time,[inp,output,heater,total,inp if water else 0,output if water else 0,
-                    inp if water_recent else 0,output if water_recent else 0,heater if water_heater else 0])
+                    inp if water_recent else 0,output if water_recent else 0,heater if water_heater else 0,
+                    total if routed and duty == 550 else 0, 0 if routed else max(total, output+heater)])
                 e['power_samples'] += 1
         elif f.bank == 5 and (data := f.read(0x2c,12)) is not None:
             values = [int.from_bytes(data[i:i+4],'little')/100 for i in (0,4,8)]
@@ -137,7 +152,7 @@ def report(stream, window_s=1800, max_gap_s=45):
             whole_capture=window(e['first'],e['last']) if not e['resets'] else None,
             windows=e['windows'], comparisons=comparisons(e['windows'])))
     return dict(counts=dict(counts), window_s=window_s, max_gap_s=max_gap_s, endpoints=result,
-                method='Left hold, bounded age; water_input/output require status <=2 s. Recent candidates use <=45 s and second byte 2C/2E; heater candidate also includes 0E. These hypotheses are not generic bit decoding. Counter resolution 0.01 kWh.')
+                method='Left hold with bounded age. Water input/output require status <=2 s. Recent candidates use <=45 s and second byte 2C/2E. Heater candidate also includes 0E. Command 550 vs 1000 is specific to the observed EX50. Counter resolution 0.01 kWh.')
 
 
 if __name__ == '__main__':

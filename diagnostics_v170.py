@@ -14,7 +14,7 @@ import struct
 
 from pcap_decode_v170 import Frame, PREFIX, decode_flags, event_snapshot, heater_stages, packets, valid_frame
 from heater_evidence_v170 import HeaterEvidence
-from subcounters_v170 import SubcounterEvidence, closest
+from subcounters_v170 import SubcounterEvidence, circulation_raw, closest
 
 
 def curve5(temperature, points):
@@ -35,12 +35,13 @@ class Evidence:
         self.clock = deque()
         self.filter = deque()
         self.filter_dates = Counter()
+        self.pressure_by_temperature = {}
         self.pending = deque()
         self.last_time = self.previous_power = self.last_journal = None
         self.parts = {}
 
     def pop_power(self):
-        t, additional, stopped, request, fireplace = self.pending.popleft()
+        t, additional, stopped, request, fireplace, circulation = self.pending.popleft()
         heater_water = demand_water = None
         for key, records in self.recent.items():
             if not records:
@@ -57,6 +58,10 @@ class Evidence:
                 self.counts['stage_nonzero'] += additional > 0
                 self.counts['stage_mismatch'] += additional != watts
                 self.stages[f'0x{mask:02X}'] += 1
+                if circulation in (300, 550, 1000):
+                    self.counts['circulation_output_checks'] += 1
+                    self.counts['circulation_output_water'] += bool(data & 0x20)
+                    self.counts['circulation_output_mismatch'] += (circulation == 550) != bool(data & 0x20)
                 if watts == additional and additional > 0:
                     heater_water = bool(data & 0x20)
             else:
@@ -154,6 +159,10 @@ class Evidence:
             self.recent['stage'].append((t, outputs))
             mask, _ = heater_stages(outputs)
             self.subcounters.output.append((t, outputs if mask is not None else None))
+            if mask is not None:
+                c['output_words'] += 1
+                c['prestart_words'] += (outputs & 0x101) == 0x100
+                c['run_without_0100'] += (outputs & 0x101) == 1
         if f.read(0x1f9, 0x21b - 0x1f9):
             correction, room, target = struct.unpack('<h4xh24xh', f.read(0x1f9, 34))
             c['room_checks'] += 1
@@ -173,6 +182,15 @@ class Evidence:
                 c['ratio_mismatch'] += ratio != high * 10 // low
             else:
                 c['invalid_pressures'] += 1
+        if b := f.read(0x2cb, 4):
+            temperature, pressure = struct.unpack('<hh', b)
+            if -500 <= temperature <= 1500 and 0 < pressure <= 1000:
+                # Check whether a repeated temperature ever gives a different
+                # pressure. This alone cannot establish a hardware sensor.
+                prior = self.pressure_by_temperature.setdefault(temperature, pressure)
+                c['pressure_temperature_samples'] += 1
+                c['pressure_temperature_conflicts'] += pressure != prior
+                c['pressure_temperatures'] = len(self.pressure_by_temperature)
         if f.read(0x2e9, 0x323 - 0x2e9):
             freq, output, additional, total, power_in = (
                 int.from_bytes(f.read(a, 2), 'little') for a in (0x2e9, 0x313, 0x315, 0x319, 0x321))
@@ -198,7 +216,15 @@ class Evidence:
                 seconds = int.from_bytes(b, 'little', signed=True)
                 if seconds >= 0:
                     fireplace = seconds > 0
-            self.pending.append((t, additional, stopped, request, fireplace))
+            circulation = circulation_raw(f)
+            if circulation is not None:
+                if circulation in (300, 550, 1000):
+                    c[f'circulation_raw_{circulation}'] += 1
+                    if circulation == 300:
+                        c['circulation_idle_with_power'] += not stopped or additional > 0
+                else:
+                    c['circulation_other'] += 1
+            self.pending.append((t, additional, stopped, request, fireplace, circulation))
             self.timers(f, freq)
 
     def timers(self, f, frequency):
@@ -255,6 +281,7 @@ def audit(stream):
         reports.append(dict(device=device, recipient=recipient, counts=dict(data.counts),
                             heater_evidence=dict(data.heater.totals),
                             subcounter_evidence=dict(data.subcounters.totals),
+                            startup_evidence=dict(data.subcounters.startup),
                             projected_filter_dates=dict(data.filter_dates),
                             heater_masks=dict(data.stages), journal=data.last_journal))
     return reports

@@ -1,6 +1,6 @@
 import unittest
 from scan_energy_counters_v170 import Candidate,scan
-from allocation_audit_v170 import Model,audit
+from allocation_audit_v170 import CirculationCandidate, Model, audit
 from test_energy_counters import power,counters
 from test_register_coverage import reply
 
@@ -55,6 +55,42 @@ class CounterSearchTest(unittest.TestCase):
 
 
 class AllocationAuditTest(unittest.TestCase):
+    def test_candidate_uses_compressor_input_alone_with_mixed_power(self):
+        mixed = power(heater=6000)
+        command = (550).to_bytes(2, 'little')
+        water = reply(1, 0x2c9, command + bytes(30) + mixed[21:-1])
+        info, = audit([(0, water), (12, mixed), (20, mixed)]).values()
+        current = info['candidate_retain_pair']
+        candidate = info['candidate_circulation']
+        self.assertAlmostEqual(current['total_input_kwh'], 20/3600)
+        self.assertAlmostEqual(candidate['total_input_kwh'], current['total_input_kwh'])
+        self.assertEqual(current['allocated_kwh'], 0)
+        self.assertAlmostEqual(candidate['kwh_by_reason']['hot_water'], 12/3600)
+        # A later short power frame has no command. Never reuse the old value.
+        self.assertAlmostEqual(candidate['kwh_by_reason']['unknown_command'], 8/3600)
+
+    def test_candidate_rejects_conflicts_unknown_levels_and_bad_totals(self):
+        model = CirculationCandidate()
+        model.update_status(0, bytes.fromhex('282a000010'))
+        data = [300, 2400, 500, 2900, 1000]
+        model.update_power(1, data, 550)
+        self.assertEqual(model.reason(1), 'conflicting_command')
+        model.update_power(2, data, 1000)
+        self.assertEqual(model.reason(2), 'heating')
+        model.update_power(3, [300, 2400, 500, 2400, 1000], 1000)
+        self.assertEqual(model.reason(3), 'output_total_mismatch')
+        for duty in (None, 300, 500, 950):
+            model.update_power(4, data, duty)
+            self.assertEqual(model.reason(4), 'unknown_command')
+        model.update_power(5, [0, 0, 500, 500, 0], 550)
+        self.assertEqual(model.reason(5), 'heater_only')
+        model.update_power(5.5, [0, 0, 500, 500, 100], 550)
+        self.assertEqual(model.reason(5.5), 'invalid_production_snapshot')
+        model.update_power(6, data, 1000)
+        model.advance(76)
+        self.assertAlmostEqual(model.result()['kwh_by_reason']['heating'], 46/3600)
+        self.assertEqual(model.reason(76), 'missing_power')
+
     def test_cold_profiles_keep_mixed_power_unallocated(self):
         for raw, reason in [('382a000010', 'heating'), ('382e000010', 'hot_water'),
                             ('383a000010', 'unmapped_profile'), ('383e000010', 'unmapped_profile')]:

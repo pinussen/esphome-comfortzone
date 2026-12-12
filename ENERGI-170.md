@@ -225,3 +225,57 @@ are available only in the capture decoder. The whole counters in bank 05
 are sampled separately. Combining them directly can introduce false
 increases and decreases. Keep using the electrical input measurements
 for energy accounting. See `subcounter_evidence` for the independent checks.
+
+### Circulation command experiment
+
+The candidate at 01:02c9 is part of the power reply. On this EX50 the
+observed values 550 and 1000 distinguish hot water and space heating.
+300 occurred only with zero production. The circuit mapping is specific
+to this configuration and could fail if the two speeds were set equal.
+No live HA accounting rule changed.
+
+The `candidate_circulation` model in `allocation_audit_v170.py` applies
+the same 45-second maximum sample age as `candidate_retain_pair`, the
+model of the installed allocation rule. It requires positive frequency,
+output and electrical input, plus a consistent total. It rejects missing
+or unfamiliar commands and conflicts with a paired production profile.
+Even during simultaneous operation only compressor input watts are
+assigned. No heater consumption is added to that total.
+
+| Capture | Compressor input | Unassigned with installed rule | Unassigned in experiment |
+|---|---:|---:|---:|
+| Oct 28 – Nov 4 | 101.422 kWh | 5.453 kWh | 0.030 kWh |
+| Nov 28 – Dec 5 | 118.635 kWh | 10.443 kWh | 0.057 kWh |
+
+This tests classification coverage. To check accuracy independently,
+`energy_counters_v170.py` compares the pump's hot water heat counter
+with two integrals of **thermal** power. The historical estimate uses
+recent status codes. The new estimate uses total heat when 02c9 is
+550, including heater-only operation. Neither is the HA compressor
+electricity sensor.
+
+| Capture | Power coverage | Counter | Recent status | Command | Comparable windows | Mean absolute error, status → command |
+|---|---:|---:|---:|---:|---:|---:|
+| Oct 28 – Nov 4 | 99.74% | 27.95 kWh | 26.86 kWh | 27.80 kWh | 37 | 34.2 → 9.0 Wh |
+| Nov 28 – Dec 5 | 96.59% | 26.53 kWh | 26.28 kWh | 26.37 kWh | 35 | 12.9 → 7.4 Wh |
+
+The kWh columns cover the whole capture between counter readings.
+The errors use only matching half-hour windows with at least 98% power
+coverage, no unrouted positive heat, and some hot water indicated by
+at least one of the counter or the two estimates. Of these 72 windows,
+35 improved, 32 tied within rounding and five got worse. Mean absolute
+error fell from 23.8 to 8.2 Wh. Excluding the largest previous error
+still gives 14.3 versus 8.2 Wh.
+
+In that window on Oct 29 starting at 15:58:48 local time, the meter
+increased 1.04 kWh. The two estimates gave 0.341 and 1.029 kWh. At
+16:21:10 the pump status was `280c000010`, the output word was `303e`,
+and the heater supplied 6 kW while compressor power was zero. The
+historical heater routing hypothesis omitted 0C. The new estimate
+counted that heat towards hot water. This example does not identify a
+universal speed or prove the exact electrical split.
+
+Both tools run offline on CRC-checked captures. No recording gaps are
+backfilled beyond 45 seconds. Reuse the commands above and compare
+`candidate_circulation` and `circulation_comparable` in the respective
+JSON reports.

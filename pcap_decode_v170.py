@@ -16,7 +16,7 @@ from pathlib import Path
 import statistics
 import struct
 
-from subcounters_v170 import subcounters
+from subcounters_v170 import circulation_raw, startup_sample, subcounters
 
 REGISTER_SCHEMA = json.loads((Path(__file__).resolve().parent /
     'components/comfortzone/third_party/comfortzone_heatpump/registers_v170.json').read_text())
@@ -133,6 +133,8 @@ def decode_flags(f):
             result.update(heater_stage_mask=mask, ex50_heater_stage_w=watts)
             result['candidate_water_output'] = bool(word & 0x20)
             result['compressor_output'] = bool(word & 0x01)
+            result['output_bit_0100'] = bool(word & 0x100)
+            result['candidate_compressor_prestart'] = (word & 0x101) == 0x100
     if (b := f.read(0x13, 2)) is not None:
         result['fireplace_mode'] = bool(b[1] & 4)
     status = f.read(0x17, 5)
@@ -194,6 +196,10 @@ def decode_fields(f):
             result['candidate_hot_water_priority'] = {1: 'low', 2: 'normal', 3: 'high'}.get(code & 3)
     if f.bank == 1:
         result.update(decode_flags(f))
+        if (duty := circulation_raw(f)) is not None:
+            result['candidate_circulation_command_pct'] = duty / 10
+        if startup := startup_sample(f):
+            result['candidate_startup'] = startup._asdict()
         if sample := subcounters(f):
             result['subcounters'] = sample._asdict()
         if (b := f.read(0x47b, 4)) is not None:

@@ -11,6 +11,7 @@ from functools import lru_cache
 import json
 from pathlib import Path
 from pcap_decode_v170 import Frame,PREFIX,packets,valid_frame
+from subcounters_v170 import circulation_raw
 
 
 def profile(raw):
@@ -69,8 +70,9 @@ class Model:
         if self.status is None or now-self.status_time>self.age or raw!=self.status:self.paired=False
         self.status,self.status_time=raw,now
 
-    def update_power(self,now,power):
+    def update_power(self,now,power,circulation=None):
         self.advance(now)
+        self.circulation=circulation
         self.power,self.power_time=power,now
         self.paired=self.status is not None and now-self.status_time<=self.age and (
             now-self.status_time<=self.pair_window or (self.retain_pair and self.paired))
@@ -81,6 +83,37 @@ class Model:
         return dict(total_input_kwh=total,allocated_kwh=allocated,unallocated_kwh=total-allocated,
             allocated_fraction=allocated/total if total else None,
             kwh_by_reason=dict(self.kwh),seconds_by_reason=dict(self.seconds))
+
+
+class CirculationCandidate(Model):
+    """Offline hypothesis for one EX50 with three distinct command values.
+
+    Credit compressor electrical input only. Reject conflicts with a fresh,
+    paired production profile. The other models never depend on this field.
+    """
+    def __init__(self):
+        super().__init__(age=45, retain_pair=True)
+        self.circulation = None
+
+    def reason(self, now):
+        prior = super().reason(now)
+        if prior in ('missing_power', 'invalid_input', 'stopped'):
+            return prior
+        freq, out, heater, total, inp = self.power
+        if freq == out == inp == 0 and 0 < heater == total <= 32767:
+            return 'heater_only'
+        if not (0 < freq <= 32767 and 0 < out <= 32767 and inp > 0):
+            return 'invalid_production_snapshot'
+        if total > 32767 or total != out + heater:
+            return 'output_total_mismatch'
+        # A value of 550 is not a universal indicator of water production.
+        # Restrict the experiment to the two observed active settings.
+        if self.circulation not in (550, 1000):
+            return 'unknown_command'
+        candidate = 'hot_water' if self.circulation == 550 else 'heating'
+        if prior in ('heating', 'hot_water', 'heater_active') and profile(self.status) != candidate:
+            return 'conflicting_command'
+        return candidate
 
 
 def audit(stream):
@@ -97,11 +130,15 @@ def audit(stream):
         if key not in endpoints:
             endpoints[key]={'previous_15s':Model(15),'current_45s':Model(45),
                             'candidate_retain_pair':Model(45,2,True),
-                            'candidate_pair_45s':Model(45,45)}
+                            'candidate_pair_45s':Model(45,45),
+                            'candidate_circulation':CirculationCandidate()}
+        if power is not None:
+            values = [int.from_bytes(f.read(a, 2), 'little') for a in (0x2e9, 0x313, 0x315, 0x319, 0x321)]
+            circulation = circulation_raw(f)
         for model in endpoints[key].values():
             if status is not None:model.update_status(time,status)
             if power is not None:
-                model.update_power(time,[int.from_bytes(f.read(a,2),'little') for a in (0x2e9,0x313,0x315,0x319,0x321)])
+                model.update_power(time, values, circulation)
     return {key:{name:model.result() for name,model in models.items()} for key,models in endpoints.items()}
 
 
@@ -111,6 +148,6 @@ if __name__=='__main__':
     p.add_argument('--output',type=Path,required=True)
     args=p.parse_args()
     result=dict(capture=str(args.pcap),endpoints=audit(packets(args.pcap)),
-                caveat='Offline event-time left-hold approximation. No reconstruction across power expiry. Relaxed pairing has not been validated as a production rule.')
+                caveat='Offline event-time left-hold approximation. No reconstruction across power expiry. Relaxed pairing and EX50-specific circulation settings are experimental.')
     args.output.write_text(json.dumps(result,indent=2)+'\n')
     print(json.dumps(result,indent=2))
