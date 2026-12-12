@@ -193,3 +193,19 @@ on the pump’s outdoor sensor on both November 26 and 28. Firmware recognizes
 the two exact five-byte profiles using the usual fresh status/power pairing.
 A positive heater reading still leaves compressor allocation unknown.
 `383a000010` and `383e000010` remain candidates for passive capture.
+
+## EX50 heater diagnostics on 2026-12-12
+
+The optional package now shows an estimated heater destination using the
+output word, water demand and measured heater power. It is a text diagnostic.
+The daily compressor allocation rules, COP calculations and HA energy inputs
+are unchanged. Four candidate activation counters are disabled by default.
+They count switching events and must stay outside energy sums.
+
+An example from the Monday water boost on 30 November, 02:00:07–02:36:24
+local capture time, illustrates why these distinctions matter. Over that
+window `Additional energy` rose 3.60 kWh, `Compressor energy` rose 0.28 kWh
+and `Hot water energy` rose 3.87 kWh. The 0.01 kWh difference is consistent
+with the counters' resolution. Adding hot-water heat to the heater's
+electricity would count the same contribution twice. See `PROTOKOLL-170.md`
+and the `heater_evidence` output of `diagnostics_v170.py` for the checks.

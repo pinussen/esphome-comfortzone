@@ -914,3 +914,61 @@ Verktyget separerar filer och adresspar. Ofullständiga fält och trasig
 CRC tas inte med. Överlappande filer måste väljas bort innan man summerar.
 För löpande råvärden och samtliga poster i en mindre fångst används
 `python3 pcap_decode_v170.py fil1.pcap --output avkodat.json`.
+
+### Elpatronens tillslag och användning
+
+Långa svar från bank 05 innehåller fyra räknare före de vanliga
+energiuppgifterna. I den installerade EX50 följer de stigande flanker
+för fyra utgångar i ordet `01:0145`. Alla värden i tabellen är ökningar
+inom enskilda fångster. Jämförelsen hoppar över tidsluckor på minst en
+timme och avtagande räknare. Den korta läsningen från `05:002c` saknar
+dessa fyra fält.
+
+| Bank 05 | Bit i 0145 | Steg på denna EX50 | Räknare | Direkt observerade tillslag | Med kompletterande effektsvar |
+|---|---|---|---|---|---|
+| 0010 | 02 | 500 W | 121 | 111 | 119 |
+| 0014 | 04 | 1 000 W | 37 | 36 | 36 |
+| 0018 | 08 | 2 000 W | 12 | 12 | 12 |
+| 001c | 10 | 2 500 W | 7 | 7 | 7 |
+
+Av 16 694 intervall avvek fyra även med kompletterande effektsvar.
+Ett tillslag hamnade på andra sidan en minutgräns. I två luckor gick
+det inte att återfinna tre tillslag. Enbart kända stegkombinationer
+används för jämförelsen. Fälten läses som LE32 med fyra bytes mellanrum.
+Det övre ordet har ännu aldrig ändrats. Räknarna visas som kandidater
+och är avstängda som standard. De mäter varken drifttid eller kWh.
+
+Bit `20` i samma utgångsord följde varmvattenbehovet i alla 4 470
+parningar med aktiv elpatron, känd effekt och både status och utgång
+inom två sekunder från effektsvaret. 742 pekade på varmvatten och
+3 728 på husvärme. Förändringar ligger ibland förskjutna vid växling.
+I firmware måste alla tre svar ha kommit inom två sekunder från varandra.
+Ändrade flaggor eller ändrad effekt kräver ny bekräftelse. Senaste giltiga
+grupp löper ut efter 45 sekunder.
+
+Som oberoende kontroll jämförs ökningen av värmeräknarna i bank 05
+med båda flaggorna. Två mätningar måste ligga mindre än 20 sekunder
+isär. Båda signalerna måste ha samma värde genom hela intervallet
+med ett svar mindre än 12 sekunder före och efter. Inom 92 802 sådana
+intervall för husvärme ökade varmvattenräknaren aldrig. Under 2 903
+intervall för varmvatten ökade den 15,17 kWh medan kompressorvärme och
+tillskott steg 7,32 respektive 8,00 kWh. Skillnaden per intervall höll
+sig inom 0,01 kWh utom en gång. Avrundning och urval av korta intervall
+påverkar summorna. Dessa intervall täcker bara en del av drifttiden.
+
+I `diagnostics_v170.py` redovisas underlaget i `heater_evidence`.
+Energi anges där i hundradels kWh. `direct_N` räknar övergångar i
+utgångsordet och `combined_N` tar även med effektsvar. `counter_N`
+är pumpens räknarökning. `Electric heater destination estimate` visar
+`heating`, `hot_water`, `off` eller `unknown` i HA. Detta är en
+uppskattning av vald krets. Fysisk ventilposition är fortfarande okänd.
+Diagnostiken ändrar ingen fördelning av elförbrukning.
+
+### Kontroll på kortet
+
+Efter OTA visade HA samma typ, kod och tid för senaste larmet som
+en separat rekonstruktion av larmloggen. Vid kvällens avfrostning
+observerades `281a000016` med 0 Hz. Därefter kom `280a000010` vid
+13,6 °C avluft, följt av `282a000010` och 29,1 Hz. Inget nytt
+larmstopp indikerades. Vid ett senare stickprov var kompressorn uppe
+i 52,2 Hz. Båda fångsterna gav tillsammans 77 kompletta loggläsningar.

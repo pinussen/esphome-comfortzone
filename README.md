@@ -62,6 +62,8 @@ See [PROTOKOLL-170.md](PROTOKOLL-170.md) for evidence and coverage limitations.
 | Suspected compressor alarm stop | Known alarm as newest event, matching stop profile, fireplace off and coherent stopped compressor. An unavailable value means insufficient evidence. |
 | Electric heater only | Positive heater power while the compressor is stopped. This is common during normal defrost and boost. |
 | Electric heater stage mask | A text cross-check against the additional power sensor for the 6 kW EX50. Exclude it from energy sums. |
+| Electric heater destination estimate | `heating`, `hot_water`, `off` or `unknown`. Active estimates require agreement between the output word, water demand and power. This leaves the electrical totals unchanged. |
+| Electric heater stage 1–4 starts (candidate) | Optional cumulative output activation counts from the long bank 05 read. Disabled by default. These do not measure energy or verify relay movement. |
 | Hot water demand / Hot water compressor request | Can differ while the heater supplies hot water. Either may remain active during defrost. |
 | Scheduled hot water boost start | A short pulse observed at the start of weekly boost. It cannot certify the outcome of the cycle. |
 | Flow before room correction / Flow room correction | The two contributions to Target flow water temperature on the observed Out & In installation. |

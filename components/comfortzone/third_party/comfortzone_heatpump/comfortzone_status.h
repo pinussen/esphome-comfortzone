@@ -98,6 +98,11 @@ typedef struct
 	Subscribable<int16_t> compressor_off_timer;        // seconds, resets on stop
 	Subscribable<int16_t> compressor_start_timer;      // seconds, resets on start
 	Subscribable<int16_t> compressor_run_timer;        // seconds, observed 3000 down to 0
+	// Candidate activation counts for 01:0145 bits 1..4. Not energy or elapsed time.
+	Subscribable<uint32_t> heater_stage_1_starts;
+	Subscribable<uint32_t> heater_stage_2_starts;
+	Subscribable<uint32_t> heater_stage_3_starts;
+	Subscribable<uint32_t> heater_stage_4_starts;
 #endif
 	Subscribable<uint16_t> pending_alarm_mask;
 	Subscribable<uint16_t> acknowledged_alarm_mask;

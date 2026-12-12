@@ -13,6 +13,7 @@ from pathlib import Path
 import struct
 
 from pcap_decode_v170 import Frame, PREFIX, decode_flags, event_snapshot, heater_stages, packets, valid_frame
+from heater_evidence_v170 import HeaterEvidence
 
 
 def curve5(temperature, points):
@@ -27,6 +28,7 @@ class Evidence:
     def __init__(self):
         self.counts = Counter()
         self.stages = Counter()
+        self.heater = HeaterEvidence()
         self.recent = {'stage': deque(), 'status': deque()}
         self.pending = deque()
         self.last_time = self.previous_power = self.last_journal = None
@@ -34,6 +36,7 @@ class Evidence:
 
     def pop_power(self):
         t, additional, stopped, request = self.pending.popleft()
+        heater_water = demand_water = None
         for key, records in self.recent.items():
             if not records:
                 continue
@@ -49,8 +52,11 @@ class Evidence:
                 self.counts['stage_nonzero'] += additional > 0
                 self.counts['stage_mismatch'] += additional != watts
                 self.stages[f'0x{mask:02X}'] += 1
+                if watts == additional and additional > 0:
+                    heater_water = bool(data & 0x20)
             else:
                 self.counts['status_pairs'] += 1
+                demand_water = data.get('water_demand')
                 if 'water_compressor_request' in data and request is not None:
                     self.counts['water_request_checks'] += 1
                     self.counts['water_request_positive'] += request
@@ -62,8 +68,13 @@ class Evidence:
                     self.counts['defrost_pairs'] += 1
                     self.counts['defrost_compressor_nonzero'] += not stopped
                     self.counts['defrost_with_heater'] += additional > 0
+        if heater_water is not None and demand_water is not None:
+            self.counts['heater_destination_checks'] += 1
+            self.counts['heater_destination_mismatch'] += heater_water != demand_water
+            self.counts['heater_destination_water'] += heater_water
 
     def flush(self):
+        self.heater.flush()
         while self.pending:
             self.pop_power()
         for queue in self.recent.values():
@@ -77,6 +88,7 @@ class Evidence:
             c['backward_time'] += 1
             self.flush()
         self.last_time = t
+        self.heater.observe(f)
         # A two-second look-ahead lets a closer following status win.
         while self.pending and t - self.pending[0][0] >= 2:
             self.pop_power()
@@ -185,7 +197,7 @@ def audit(stream):
         if raw[11:18] != b'r' + PREFIX or not valid_frame(raw):
             continue
         f = Frame(t, raw)
-        if f.bank not in (1, 3) or f.address + len(f.data) > 65536:
+        if f.bank not in (1, 3, 5) or f.address + len(f.data) > 65536:
             continue
         key = (f.device, raw[:4].hex())
         if key not in groups:
@@ -195,6 +207,7 @@ def audit(stream):
     for (device, recipient), data in sorted(groups.items()):
         data.flush()
         reports.append(dict(device=device, recipient=recipient, counts=dict(data.counts),
+                            heater_evidence=dict(data.heater.totals),
                             heater_masks=dict(data.stages), journal=data.last_journal))
     return reports
 

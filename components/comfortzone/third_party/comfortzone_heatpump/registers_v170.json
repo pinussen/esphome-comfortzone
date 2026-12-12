@@ -1031,6 +1031,90 @@
       ]
     },
     {
+      "id": "heater_stage_1_starts",
+      "bank": 5,
+      "address": "0010",
+      "type": "u32",
+      "divisor": 1,
+      "unit": "count",
+      "access": "read",
+      "binding": "heater_stage_1_starts",
+      "offline_name": "heater_stage_1_starts_candidate",
+      "offline_raw": true,
+      "raw_bounds": [
+        0,
+        4294967294
+      ],
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Candidate EX50 cumulative count of rising edges on 01:0145 bit 0x02. Four-byte spacing. No high-word carry or physical relay feedback observed."
+      }
+    },
+    {
+      "id": "heater_stage_2_starts",
+      "bank": 5,
+      "address": "0014",
+      "type": "u32",
+      "divisor": 1,
+      "unit": "count",
+      "access": "read",
+      "binding": "heater_stage_2_starts",
+      "offline_name": "heater_stage_2_starts_candidate",
+      "offline_raw": true,
+      "raw_bounds": [
+        0,
+        4294967294
+      ],
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Candidate EX50 cumulative count of rising edges on 01:0145 bit 0x04. Four-byte spacing. No high-word carry or physical relay feedback observed."
+      }
+    },
+    {
+      "id": "heater_stage_3_starts",
+      "bank": 5,
+      "address": "0018",
+      "type": "u32",
+      "divisor": 1,
+      "unit": "count",
+      "access": "read",
+      "binding": "heater_stage_3_starts",
+      "offline_name": "heater_stage_3_starts_candidate",
+      "offline_raw": true,
+      "raw_bounds": [
+        0,
+        4294967294
+      ],
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Candidate EX50 cumulative count of rising edges on 01:0145 bit 0x08. Four-byte spacing. No high-word carry or physical relay feedback observed."
+      }
+    },
+    {
+      "id": "heater_stage_4_starts",
+      "bank": 5,
+      "address": "001c",
+      "type": "u32",
+      "divisor": 1,
+      "unit": "count",
+      "access": "read",
+      "binding": "heater_stage_4_starts",
+      "offline_name": "heater_stage_4_starts_candidate",
+      "offline_raw": true,
+      "raw_bounds": [
+        0,
+        4294967294
+      ],
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Candidate EX50 cumulative count of rising edges on 01:0145 bit 0x10. Four-byte spacing. No high-word carry or physical relay feedback observed."
+      }
+    },
+    {
       "id": "compressor_energy",
       "bank": 5,
       "address": "002c",

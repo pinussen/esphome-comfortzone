@@ -121,6 +121,12 @@ class DecodeTest(unittest.TestCase):
     def test_short_counter_suffix(self):
         a = decode_fields(frame('050000'))
         b = decode_fields(frame('052c00'))
+        # The four stage counters are before the shared 20-byte suffix.
+        self.assertEqual(len(b), 5)
+        for i, count in enumerate([24781, 12229, 7249, 3218], 1):
+            key = f'heater_stage_{i}_starts_candidate'
+            self.assertNotIn(key, b)
+            self.assertEqual(a.pop(key), count)
         self.assertEqual(a, b)
         self.assertEqual(b['total_runtime_minutes'], 4747708)
 

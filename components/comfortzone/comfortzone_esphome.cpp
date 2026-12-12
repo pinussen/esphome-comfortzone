@@ -77,7 +77,7 @@ namespace esphome::comfortzone
     sensor->publish_state((float)value / 100.0);
   }
 
-  static void on_minutes_sensor_update(uint32_t value, void *context)
+  static void on_uint32_sensor_update(uint32_t value, void *context)
   {
     if (!context)
     {
@@ -469,6 +469,10 @@ namespace esphome::comfortzone
     status.compressor_off_timer.subscribe(on_integer_sensor_update, compressor_off_timer_);
     status.compressor_start_timer.subscribe(on_integer_sensor_update, compressor_start_timer_);
     status.compressor_run_timer.subscribe(on_integer_sensor_update, compressor_run_timer_);
+    status.heater_stage_1_starts.subscribe(on_uint32_sensor_update, heater_stage_1_starts_);
+    status.heater_stage_2_starts.subscribe(on_uint32_sensor_update, heater_stage_2_starts_);
+    status.heater_stage_3_starts.subscribe(on_uint32_sensor_update, heater_stage_3_starts_);
+    status.heater_stage_4_starts.subscribe(on_uint32_sensor_update, heater_stage_4_starts_);
     status.cw_heater_allowed.subscribe(on_tenths_sensor_update, cw_heater_allowed_);
     status.circulation_pump_setting.subscribe(on_tenths_sensor_update, circulation_pump_setting_);
     status.hot_water_hysteresis.subscribe(on_tenths_sensor_update, hot_water_hysteresis_);
@@ -493,8 +497,8 @@ namespace esphome::comfortzone
     status.add_energy.subscribe(on_energy_sensor_update, add_energy_);
     status.hot_water_energy.subscribe(on_energy_sensor_update, hot_water_energy_);
 
-    status.compressor_runtime.subscribe(on_minutes_sensor_update, compressor_runtime_);
-    status.total_runtime.subscribe(on_minutes_sensor_update, total_runtime_);
+    status.compressor_runtime.subscribe(on_uint32_sensor_update, compressor_runtime_);
+    status.total_runtime.subscribe(on_uint32_sensor_update, total_runtime_);
 
     status.fan_speed_duty.subscribe(on_percentage_sensor_update, fan_speed_duty_);
 
@@ -739,6 +743,12 @@ namespace esphome::comfortzone
       if (sensor && (!sensor->has_state() || sensor->state != value)) sensor->publish_state(value);
     };
     if (heater_stages_) changed(heater_stages_, HeaterStageText170(result).text);
+    if (heater_destination_) {
+      const auto target = result.heater_destination;
+      changed(heater_destination_, target == CZMD_ROOM_HEATING ? "heating" :
+                                   target == CZMD_HOT_WATER ? "hot_water" :
+                                   target == CZMD_IDLE ? "off" : "unknown");
+    }
     const auto &events = heatpump_->events_170();
     if (events.count() && (last_alarm_ || last_alarm_code_ || last_alarm_time_ || last_pump_event_)) {
       const AlarmText170 values(events);

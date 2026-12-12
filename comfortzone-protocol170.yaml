@@ -140,10 +140,30 @@ sensor:
       filters:
         - timeout: 90s
       disabled_by_default: true
+    # Infrequent, cumulative output counters. No power or energy unit.
+    heater_stage_1_starts:
+      name: "Electric heater stage 1 starts (candidate)"
+      entity_category: diagnostic
+      disabled_by_default: true
+    heater_stage_2_starts:
+      name: "Electric heater stage 2 starts (candidate)"
+      entity_category: diagnostic
+      disabled_by_default: true
+    heater_stage_3_starts:
+      name: "Electric heater stage 3 starts (candidate)"
+      entity_category: diagnostic
+      disabled_by_default: true
+    heater_stage_4_starts:
+      name: "Electric heater stage 4 starts (candidate)"
+      entity_category: diagnostic
+      disabled_by_default: true
 text_sensor:
   - platform: comfortzone
     heater_stages:
       name: "Electric heater stage mask"
+      entity_category: diagnostic
+    heater_destination:
+      name: "Electric heater destination estimate"
       entity_category: diagnostic
     last_alarm:
       name: "Last pump alarm"

@@ -27,6 +27,8 @@ public:
         bool scheduled_start_known = false, scheduled_start = false;
         bool stage_mask_known = false;
         byte heater_stage_mask = 0;
+        // Diagnostic estimate only. Independent of compressor accounting.
+        COMFORTZONE_MODE heater_destination = CZMD_UNKNOWN;
         bool heater_only_known = false, heater_only = false;
         bool alarm_stop_known = false, alarm_stop = false;
         float input_power = NAN;
@@ -44,19 +46,27 @@ public:
         timer_flags_ = flags ? flags[3] : 0;
         // An interruption or changed status invalidates the previous pairing.
         if (!status_seen_ || now-status_time_ > MAX_AGE_MS ||
-            std::memcmp(bytes, status_, sizeof(status_)) != 0)
+            std::memcmp(bytes, status_, sizeof(status_)) != 0) {
             paired_ = false;
+            heater_pair_ = false;
+        }
         std::memcpy(status_, bytes, sizeof(status_));
         status_time_ = now;
         status_seen_ = true;
+        check_heater_pair(now);
     }
 
     void outputs(uint16_t word, uint32_t now) {
         // The observed EX50 output word has high byte 30/31 and six low
         // flags. Retain the physical bit positions for diagnostic display.
-        outputs_seen_ = (word & 0xfec0) == 0x3000;
+        const bool valid = (word & 0xfec0) == 0x3000;
+        if (!valid || !outputs_seen_ || (word & 0x1e) != heater_stage_mask_ ||
+            bool(word & 0x20) != heater_water_) heater_pair_ = false;
+        outputs_seen_ = valid;
         output_time_ = now;
         heater_stage_mask_ = word & 0x1e;
+        heater_water_ = word & 0x20;
+        check_heater_pair(now);
     }
 
     // The tested EX50 has the 6 kW heater. No estimate for unseen patterns.
@@ -67,10 +77,12 @@ public:
 
     void power(uint16_t frequency, uint16_t output, uint16_t additional,
                uint16_t total, uint16_t input, uint32_t now) {
+        if (additional != additional_) heater_pair_ = false;
         frequency_ = frequency; output_ = output; additional_ = additional;
         total_ = total; input_ = input;
         power_time_ = now;
         power_seen_ = true;
+        check_heater_pair(now);
         // A later power-only reply must not discard an already confirmed
         // pairing while the observed status is unchanged and still fresh.
         // status() clears the pairing on change or an expired status gap.
@@ -127,6 +139,16 @@ public:
             static_cast<uint32_t>(output_) + additional_ == total_) {
             r.heater_only_known = true;
             r.heater_only = stopped && additional_ > 0;
+            // The EX50 hot-water energy counter follows output bit 0x20.
+            // During a transition wait for stage, demand and power to agree.
+            if (additional_ == 0 && (!r.stage_mask_known || !heater_stage_mask_)) {
+                r.heater_destination = CZMD_IDLE;
+            } else if (additional_ > 0 && r.stage_mask_known && r.demand_known &&
+                       heater_pair_ && now-heater_pair_time_ <= MAX_AGE_MS &&
+                       ex50_stage_watts(heater_stage_mask_) == additional_ &&
+                       heater_water_ == r.water_demand && (r.water_demand || r.heating_demand)) {
+                r.heater_destination = heater_water_ ? CZMD_HOT_WATER : CZMD_ROOM_HEATING;
+            }
             if (stopped) r.activity = CZCMP_STOPPED;
             if (r.status_known && flags_known_ && alarm_code >= 0) {
                 const bool stop_profile = ((status_[0] == 0x28 && (status_[1] == 0x02 || status_[1] == 0x06)) ||
@@ -175,6 +197,17 @@ public:
     }
 
 private:
+    // Accept any arrival order. Only a fresh triplet renews this estimate.
+    // The usual seven-second poll does not flicker to unknown on each reply.
+    void check_heater_pair(uint32_t now) {
+        if (outputs_seen_ && status_seen_ && power_seen_ &&
+            now-output_time_ <= PAIR_WINDOW_MS && now-status_time_ <= PAIR_WINDOW_MS &&
+            now-power_time_ <= PAIR_WINDOW_MS) {
+            heater_pair_ = true;
+            heater_pair_time_ = now;
+        }
+    }
+
     static bool non_defrost(byte value) {
         switch (value) {
             case 0x02: case 0x06: case 0x08: case 0x0a: case 0x0c: case 0x0e:
@@ -224,6 +257,8 @@ private:
     uint32_t status_time_{}, power_time_{};
     bool status_seen_ = false, power_seen_ = false, paired_ = false;
     uint32_t output_time_{};
+    uint32_t heater_pair_time_{};
+    bool heater_water_ = false, heater_pair_ = false;
     byte heater_stage_mask_{}, timer_flags_{};
     bool flags_known_ = false, fireplace_ = false, day_period_ = false, outputs_seen_ = false;
 };

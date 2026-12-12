@@ -110,6 +110,10 @@ class EspHomeRS485Interface;
     void set_compressor_off_timer_sensor(sensor::Sensor *value) { compressor_off_timer_ = value; }
     void set_compressor_start_timer_sensor(sensor::Sensor *value) { compressor_start_timer_ = value; }
     void set_compressor_run_timer_sensor(sensor::Sensor *value) { compressor_run_timer_ = value; }
+    void set_heater_stage_1_starts_sensor(sensor::Sensor *value) { heater_stage_1_starts_ = value; }
+    void set_heater_stage_2_starts_sensor(sensor::Sensor *value) { heater_stage_2_starts_ = value; }
+    void set_heater_stage_3_starts_sensor(sensor::Sensor *value) { heater_stage_3_starts_ = value; }
+    void set_heater_stage_4_starts_sensor(sensor::Sensor *value) { heater_stage_4_starts_ = value; }
     void set_cw_heater_allowed_sensor(sensor::Sensor *value) { cw_heater_allowed_ = value; }
     void set_circulation_pump_setting_sensor(sensor::Sensor *value) { circulation_pump_setting_ = value; }
     void set_hot_water_hysteresis_sensor(sensor::Sensor *value) { hot_water_hysteresis_ = value; }
@@ -177,6 +181,7 @@ class EspHomeRS485Interface;
     void set_last_alarm_time_sensor(text_sensor::TextSensor *value) { last_alarm_time_ = value; }
     void set_last_pump_event_sensor(text_sensor::TextSensor *value) { last_pump_event_ = value; }
     void set_heater_stages_sensor(text_sensor::TextSensor *value) { heater_stages_ = value; }
+    void set_heater_destination_sensor(text_sensor::TextSensor *value) { heater_destination_ = value; }
     void set_pump_datetime_sensor(text_sensor::TextSensor *value) { pump_datetime_ = value; }
     void set_last_write_result_sensor(text_sensor::TextSensor *value) { last_write_result_ = value; }
     void set_compressor_activity_sensor(text_sensor::TextSensor *compressor_activity);
@@ -289,6 +294,10 @@ class EspHomeRS485Interface;
     sensor::Sensor *compressor_off_timer_{nullptr};
     sensor::Sensor *compressor_start_timer_{nullptr};
     sensor::Sensor *compressor_run_timer_{nullptr};
+    sensor::Sensor *heater_stage_1_starts_{nullptr};
+    sensor::Sensor *heater_stage_2_starts_{nullptr};
+    sensor::Sensor *heater_stage_3_starts_{nullptr};
+    sensor::Sensor *heater_stage_4_starts_{nullptr};
     sensor::Sensor *cw_heater_allowed_{nullptr};
     sensor::Sensor *circulation_pump_setting_{nullptr};
     sensor::Sensor *hot_water_hysteresis_{nullptr};
@@ -370,6 +379,7 @@ class EspHomeRS485Interface;
     text_sensor::TextSensor *last_alarm_time_{nullptr};
     text_sensor::TextSensor *last_pump_event_{nullptr};
     text_sensor::TextSensor *heater_stages_{nullptr};
+    text_sensor::TextSensor *heater_destination_{nullptr};
     text_sensor::TextSensor *pump_datetime_{nullptr};
     text_sensor::TextSensor *last_write_result_{nullptr};
     int last_clock_second_{-1};

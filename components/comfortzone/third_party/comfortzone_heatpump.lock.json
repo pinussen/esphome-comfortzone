@@ -1,10 +1,10 @@
 {
   "repository": "https://github.com/pinussen/comfortzone_heatpump",
-  "commit": "7d50af0102b34ec489dc6fdf5e098e3790a5fb07",
+  "commit": "562a41b9458983559c56f7a688eb6582bad38146",
   "sha256": {
     "LICENSE": "589ed823e9a84c56feb95ac58e7cf384626b9cbf4fda2a907bc36e103de1bad2",
     "README.txt": "e3b40cd8b81c9ae9e6ffaa62901e462cf11b47a41e3279b08dc1095f1bc0b13f",
-    "REGISTERS-170.md": "6d72430155f7523e7127f5932db1d92bb8cb4ed8a0c254588551c13eb3199e60",
+    "REGISTERS-170.md": "ae7864e3ebadb960c22a2a2c9738aed5afdab6d8e34ebf1ae840a9e7c04cd0c8",
     "comfortzone_config.h": "24bcf245dbd643a487bf7b2e350b6ebce4083fed8555bc2682d454e39cb33d9a",
     "comfortzone_crafting.cpp": "b284d0b7e90316846954d490ab227c938938e0d64a2e68d78b621c6e0a85c575",
     "comfortzone_crafting.h": "ce189e5ba78fdc737286c00dc819866bb46208b55288e042fdf14dc80c94460e",
@@ -17,15 +17,15 @@
     "comfortzone_frame.h": "2d6b3737b501c00a90b2371c1c2a5ad226222719279cc08436a3e4f08ac87e20",
     "comfortzone_heatpump.cpp": "9376fbe9df2762e675c7d3c497a24ef48540d0d438ace75ca2341c69af8524d3",
     "comfortzone_heatpump.h": "f8e6ff5688c11ed5573b4a1d5f0040fa41a5bd941227af3a27919c0c3ad58f02",
-    "comfortzone_operating_v170.h": "d5acc28eaec2609199dccfd3de32932b00af0e7ab74be14e6d2ee9192a53c32c",
-    "comfortzone_registers_v170.h": "9b9915f3d6c270f9b8814872ffda75bd05a166a3ef98a23145016ca7adaef37e",
-    "comfortzone_status.h": "34555da82a97e185a3def04987f6599939e39aec18002da739e157c3fe564144",
+    "comfortzone_operating_v170.h": "b95c1e049ae63ab26a9584463d23ce0d3374789b76f60c08dc8cf0f7e55041de",
+    "comfortzone_registers_v170.h": "6aaafd172571e9d1a55c8f1088ec6e6fd8b32dc26727539a212ce87ece861a28",
+    "comfortzone_status.h": "f5bf4c04f5c184ff239969d88d7386a624e71639e308625000e0b174e8cbe361",
     "comfortzone_tools.h": "c8d827acc4ece7fc7f6b3a92267adc5d77008d295ec3c8fa796d0575c89edc56",
     "comfortzone_write.cpp": "f8289422cfc184f6a35128a580600d34502968b9abb1e5caf7b82ff57af540c8",
     "library.json": "14dfb8673efa49c47f01c6b6c10c2d16b1bdf3081faef94692bf5acb38109d85",
     "library.properties": "78dcfd554540914542ba7350c2be1bb7f2537fc44cfe65e3580f77b91491c65d",
     "platform_specific.h": "0163bd1307a8df2d514d8dc21a02fe35a96e38f21213a792e588043c971c7448",
-    "registers_v170.json": "c3c607251b125f463728c7ca27407d142fbee87b4feb9d88d867c5a7b6890f47",
+    "registers_v170.json": "60b1055543abf074418d26b0d875b99e35c61fabb92eb9922281d4ad2a5a5baf",
     "rs485_interface.h": "d3e1e0c071239e9c4319ace90986b1354a7867d5bb7d9ceb0e71b29cb95a3da4",
     "tools/generate_registers.py": "c167dc9b1271397a1b5918d1a594c11980ed6a152c0983c1b84dc08596cc9203"
   }

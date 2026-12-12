@@ -452,6 +452,7 @@ int main(int argc, char **argv) {
     std::ifstream input(argv[file], std::ios::binary);
     assert(input.is_open());
     unsigned alarm_stops = 0, journal_reads = 0, heater_only = 0, defrost = 0;
+    unsigned heater_water = 0, heater_room = 0;
     byte head[6];
     while (input.read(reinterpret_cast<char *>(head), sizeof(head))) {
       test_millis = uint32_t(head[0]) | uint32_t(head[1]) << 8 |
@@ -473,11 +474,24 @@ int main(int argc, char **argv) {
         assert(status.heater_only_known && status.activity == CZCMP_STOPPED);
         ++heater_only;
       }
+      if (status.heater_destination == CZMD_HOT_WATER || status.heater_destination == CZMD_ROOM_HEATING) {
+        assert(status.demand_known && status.stage_mask_known && status.heater_stage_mask);
+        assert(status.heater_only_known);
+        assert(std::isnan(status.heating_input) && std::isnan(status.water_input));
+        if (status.heater_destination == CZMD_HOT_WATER) {
+          assert(status.water_demand);
+          ++heater_water;
+        } else {
+          assert(status.heating_demand && !status.water_demand);
+          ++heater_room;
+        }
+      }
       if (status.defrost) ++defrost;
     }
     assert(bus.writes == 0);
     std::cout << "Capture " << file << ", samples after each datagram: fresh journal=" << journal_reads
               << ", suspected stop=" << alarm_stops << ", heater only=" << heater_only
+              << ", heater water=" << heater_water << ", heater room=" << heater_room
               << ", defrost=" << defrost << ", records=" << hp.events_170().count() << "\n";
   }
   std::cout << "Write tests passed; replayed " << replayed << " captured frames\n";

@@ -305,6 +305,8 @@ DIAGNOSTICS_170 = {
 }
 EXTRA_SENSORS = {
     **DIAGNOSTICS_170,
+    # Keep candidate counters out of long-term energy and measurement statistics.
+    **{f'heater_stage_{stage}_starts': ('', 0, None) for stage in range(1, 5)},
     'sensors_te10_temp': ('°C', 1, 'temperature'),
     'heating_curve': ('', 0, None),
     'hot_water_max_runtime': ('min', 0, 'duration'),

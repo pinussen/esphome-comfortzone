@@ -2,6 +2,7 @@ import struct
 import unittest
 
 from diagnostics_v170 import audit, curve5
+from heater_evidence_v170 import bracket
 from pcap_decode_v170 import Frame, decode_fields, heater_stages
 from test_register_coverage import reply
 
@@ -20,6 +21,50 @@ def power(frequency=0, additional=0, off=0, start=0):
 
 
 class EX50DiagnosticsTest(unittest.TestCase):
+    def test_meter_intervals(self):
+        self.assertTrue(bracket([(0, True), (10, True)], 1, 8))
+        self.assertFalse(bracket([(0, False), (10, False)], 1, 8))
+        for points in [[(0, True)], [(0, True), (6, False), (10, True)],
+                       [(0, True), (20, True)], [(0, True), (6, None), (10, True)]]:
+            self.assertIsNone(bracket(points, 1, 8))
+        status = reply(1, 0x17, bytes.fromhex('28 0e 00 00 10'))
+        stage = reply(1, 0x145, bytes.fromhex('2230'))
+        def energy(heater, water):
+            return reply(5, 0x2c, struct.pack('<3I', 20, heater, water))
+        frames = [(1, status), (1.1, stage), (2, energy(100, 25)),
+                  (2.5, power(additional=500)), (9, energy(101, 26)),
+                  (9.5, stage), (10, status), (12, energy(101, 26))]
+        info, = audit(frames)
+        self.assertEqual(info['counts']['heater_destination_checks'], 1)
+        self.assertEqual(info['counts']['heater_destination_mismatch'], 0)
+        self.assertEqual(info['heater_evidence']['water_intervals'], 1)
+        self.assertEqual(info['heater_evidence']['water_heater_only_heat'], 1)
+        self.assertEqual(info['heater_evidence']['water_heater_only_water'], 1)
+        self.assertNotIn('water_intervals', audit(frames[:6])[0]['heater_evidence'])
+
+    def test_stage_counter_edges(self):
+        def totals(n):
+            return reply(5, 0x10, struct.pack('<4I', n, 2, 1, 0))
+        off = reply(1, 0x145, bytes.fromhex('0030'))
+        on = reply(1, 0x145, bytes.fromhex('0230'))
+        stream = [(0, off), (1, totals(3)), (4, on), (6, on), (8, off),
+                  (14, power(additional=500)), (16, off), (61, totals(5)),
+                  (62, totals(0)), (64, on), (4000, totals(1))]
+        h = audit(stream)[0]['heater_evidence']
+        self.assertEqual((h['counter_1'], h['direct_1'], h['combined_1']), (2, 1, 2))
+        self.assertEqual(h['counter_intervals'], 1)
+        self.assertEqual(h['skipped_intervals'], 2)
+        self.assertEqual(h['unequal_intervals'], 0)
+
+    def test_heater_counters(self):
+        counts = (25357, 12474, 7341, 3246)
+        buf = struct.pack('<4I', *counts)
+        names = [f'heater_stage_{i}_starts_candidate' for i in range(1, 5)]
+        self.assertEqual(decode(5, 0x10, buf), dict(zip(names, counts)))
+        self.assertEqual(decode(5, 0x10, buf[:7]), {names[0]: counts[0]})
+        self.assertEqual(decode(5, 0x10, b'\xff' * 16), {})
+        self.assertNotIn(names[0], decode(5, 0x2c, bytes(20)))
+
     def test_schedule_alignment(self):
         data = bytes.fromhex('09050008 09130007 0a060008 0a130007 01020006')
         slots = decode(3, 0xf1e, data)['candidate_schedule']
@@ -53,6 +98,9 @@ class EX50DiagnosticsTest(unittest.TestCase):
         self.assertEqual(heater_stages(0x3012), (18, None))
         self.assertEqual(heater_stages(0xffff), (None, None))
         self.assertEqual(decode(1, 0x145, bytes.fromhex('0e30'))['ex50_heater_stage_w'], 3500)
+        self.assertTrue(decode(1, 0x145, bytes.fromhex('3e30'))['candidate_water_output'])
+        self.assertFalse(decode(1, 0x145, bytes.fromhex('1e31'))['candidate_water_output'])
+        self.assertEqual(decode(1, 0x145, bytes.fromhex('ffff')), {})
         self.assertEqual(decode(1, 0x145, bytes.fromhex('0e')), {})
 
     def test_hot_water_request_is_distinct_from_demand(self):

@@ -62,6 +62,10 @@ integer units and sentinels; presentation divides by the stated divisor.
 | 01:032f | compressor_run_timer | i16 | 1 | s | [0, 3600] | capture |
 | 01:033d | expansion_valve_calculated_setting | i16 | 10 | K | [0, 800] | capture |
 | 01:0341 | expansion_valve_temperature_difference | i16 | 10 | K | [-900, 1200] | capture |
+| 05:0010 | heater_stage_1_starts | u32 | 1 | count | [0, 4294967294] | capture |
+| 05:0014 | heater_stage_2_starts | u32 | 1 | count | [0, 4294967294] | capture |
+| 05:0018 | heater_stage_3_starts | u32 | 1 | count | [0, 4294967294] | capture |
+| 05:001c | heater_stage_4_starts | u32 | 1 | count | [0, 4294967294] | capture |
 | 05:002c | compressor_energy | u32 | 100 | kWh | type range | inherited |
 | 05:0030 | add_energy | u32 | 100 | kWh | type range | inherited |
 | 05:0034 | hot_water_energy | u32 | 100 | kWh | type range | inherited |

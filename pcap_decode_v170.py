@@ -125,9 +125,11 @@ def decode_flags(f):
     """EX50 status for a single validated bank 1 reply. Requests can overlap."""
     result = {}
     if (b := f.read(0x145, 2)) is not None:
-        mask, watts = heater_stages(int.from_bytes(b, 'little'))
+        word = int.from_bytes(b, 'little')
+        mask, watts = heater_stages(word)
         if mask is not None:
             result.update(heater_stage_mask=mask, ex50_heater_stage_w=watts)
+            result['candidate_water_output'] = bool(word & 0x20)
     if (b := f.read(0x13, 2)) is not None:
         result['fireplace_mode'] = bool(b[1] & 4)
     status = f.read(0x17, 5)
