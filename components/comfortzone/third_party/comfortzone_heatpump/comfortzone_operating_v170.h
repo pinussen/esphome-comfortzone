@@ -27,6 +27,9 @@ public:
         bool scheduled_start_known = false, scheduled_start = false;
         bool stage_mask_known = false;
         byte heater_stage_mask = 0;
+        // Same word and freshness as the stage mask. These are control
+        // outputs, not proof of movement, compressor power or heat delivery.
+        bool water_output = false, compressor_output = false;
         // Diagnostic estimate only. Independent of compressor accounting.
         COMFORTZONE_MODE heater_destination = CZMD_UNKNOWN;
         bool heater_only_known = false, heater_only = false;
@@ -66,6 +69,7 @@ public:
         output_time_ = now;
         heater_stage_mask_ = word & 0x1e;
         heater_water_ = word & 0x20;
+        compressor_output_ = word & 0x01;
         check_heater_pair(now);
     }
 
@@ -95,7 +99,11 @@ public:
     Result result(uint32_t now, int alarm_code = -1) const {
         Result r;
         r.stage_mask_known = outputs_seen_ && now-output_time_ <= MAX_AGE_MS;
-        if (r.stage_mask_known) r.heater_stage_mask = heater_stage_mask_;
+        if (r.stage_mask_known) {
+            r.heater_stage_mask = heater_stage_mask_;
+            r.water_output = heater_water_;
+            r.compressor_output = compressor_output_;
+        }
         r.status_known = status_seen_ && now-status_time_ <= MAX_AGE_MS;
         if (r.status_known) {
             std::memcpy(r.raw_status, status_, sizeof(status_));
@@ -258,7 +266,7 @@ private:
     bool status_seen_ = false, power_seen_ = false, paired_ = false;
     uint32_t output_time_{};
     uint32_t heater_pair_time_{};
-    bool heater_water_ = false, heater_pair_ = false;
+    bool heater_water_ = false, heater_pair_ = false, compressor_output_ = false;
     byte heater_stage_mask_{}, timer_flags_{};
     bool flags_known_ = false, fireplace_ = false, day_period_ = false, outputs_seen_ = false;
 };

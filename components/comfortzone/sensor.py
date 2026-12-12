@@ -285,6 +285,7 @@ DIAGNOSTICS_170 = {
     'flow_room_correction': ('K', 1, TEMPERATURE_DELTA),
     'hot_water_runtime_remaining': ('s', 0, 'duration'),
     'hot_water_pause_remaining': ('s', 0, 'duration'),
+    'fireplace_remaining': ('s', 0, 'duration'),
     'condensing_temperature': ('°C', 1, 'temperature'),
     'condensing_pressure': ('bar', 1, 'pressure'),
     'evaporator_pressure': ('bar', 1, 'pressure'),

@@ -16,6 +16,8 @@ from pathlib import Path
 import statistics
 import struct
 
+from subcounters_v170 import subcounters
+
 REGISTER_SCHEMA = json.loads((Path(__file__).resolve().parent /
     'components/comfortzone/third_party/comfortzone_heatpump/registers_v170.json').read_text())
 PREFIX = bytes.fromhex(REGISTER_SCHEMA['prefix'])
@@ -130,6 +132,7 @@ def decode_flags(f):
         if mask is not None:
             result.update(heater_stage_mask=mask, ex50_heater_stage_w=watts)
             result['candidate_water_output'] = bool(word & 0x20)
+            result['compressor_output'] = bool(word & 0x01)
     if (b := f.read(0x13, 2)) is not None:
         result['fireplace_mode'] = bool(b[1] & 4)
     status = f.read(0x17, 5)
@@ -191,6 +194,8 @@ def decode_fields(f):
             result['candidate_hot_water_priority'] = {1: 'low', 2: 'normal', 3: 'high'}.get(code & 3)
     if f.bank == 1:
         result.update(decode_flags(f))
+        if sample := subcounters(f):
+            result['subcounters'] = sample._asdict()
         if (b := f.read(0x47b, 4)) is not None:
             result['candidate_version_bytes'] = b.hex(' ')
         if 'target_flow_c' in result and 'flow_room_correction_k' in result:
@@ -258,7 +263,7 @@ def event_snapshot(latest, f, max_age=2):
         row = {'slot': slot, 'datetime': when, 'state_raw': b[6],
                'code_raw': b[7], 'extra_hex': b[8:].hex(), 'raw_hex': b.hex()}
         if b[6] == 1:
-            row['alarm'] = {1: 'High gas pressure', 2: 'Inverter alarm'}.get(
+            row['alarm'] = {1: 'High gas pressure', 2: 'Inverter alarm', 0x12: 'Filter change (probable)'}.get(
                 b[7], f'Unknown (0x{b[7]:02X})')
         rows.append(row)
     if not rows or (len(rows) < 30 and len(rows) != cursor):

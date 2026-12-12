@@ -19,6 +19,9 @@ public:
             if (!raised()) return nullptr;
             if (code == 0x01) return "High gas pressure";
             if (code == 0x02) return "Inverter alarm";
+            // Confirmed on 2.50. The 1.70 journal and noon countdown
+            // agree, but a panel comparison on 1.70 is still pending.
+            if (code == 0x12) return "Filter change (probable)";
             return nullptr;
         }
     };

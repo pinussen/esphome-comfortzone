@@ -459,6 +459,7 @@ namespace esphome::comfortzone
     status.flow_room_correction.subscribe(on_tenths_sensor_update, flow_room_correction_);
     status.hot_water_runtime_remaining.subscribe(on_integer_sensor_update, hot_water_runtime_remaining_);
     status.hot_water_pause_remaining.subscribe(on_integer_sensor_update, hot_water_pause_remaining_);
+    status.fireplace_remaining.subscribe(on_integer_sensor_update, fireplace_remaining_);
     status.condensing_temperature.subscribe(on_tenths_sensor_update, condensing_temperature_);
     status.condensing_pressure.subscribe(on_tenths_sensor_update, condensing_pressure_);
     status.evaporator_pressure.subscribe(on_tenths_sensor_update, evaporator_pressure_);
@@ -781,6 +782,8 @@ namespace esphome::comfortzone
     publish(heating_demand_, result.demand_known, result.heating_demand);
     publish(water_demand_, result.demand_known, result.water_demand);
     publish(water_compressor_request_, result.demand_known, result.water_compressor_request);
+    publish(water_output_, result.stage_mask_known, result.water_output);
+    publish(compressor_output_, result.stage_mask_known, result.compressor_output);
     publish(cold_weather_, result.demand_known, result.cold_weather);
     publish(day_period_, result.day_period_known, result.day_period);
     publish(scheduled_start_, result.scheduled_start_known, result.scheduled_start);

@@ -7,13 +7,14 @@ for explicitly paired measurements and the three-part event log.
 """
 import argparse
 from collections import Counter, deque
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 from pathlib import Path
 import struct
 
 from pcap_decode_v170 import Frame, PREFIX, decode_flags, event_snapshot, heater_stages, packets, valid_frame
 from heater_evidence_v170 import HeaterEvidence
+from subcounters_v170 import SubcounterEvidence, closest
 
 
 def curve5(temperature, points):
@@ -29,13 +30,17 @@ class Evidence:
         self.counts = Counter()
         self.stages = Counter()
         self.heater = HeaterEvidence()
+        self.subcounters = SubcounterEvidence()
         self.recent = {'stage': deque(), 'status': deque()}
+        self.clock = deque()
+        self.filter = deque()
+        self.filter_dates = Counter()
         self.pending = deque()
         self.last_time = self.previous_power = self.last_journal = None
         self.parts = {}
 
     def pop_power(self):
-        t, additional, stopped, request = self.pending.popleft()
+        t, additional, stopped, request, fireplace = self.pending.popleft()
         heater_water = demand_water = None
         for key, records in self.recent.items():
             if not records:
@@ -57,6 +62,10 @@ class Evidence:
             else:
                 self.counts['status_pairs'] += 1
                 demand_water = data.get('water_demand')
+                if 'fireplace_mode' in data and fireplace is not None:
+                    self.counts['fireplace_checks'] += 1
+                    self.counts['fireplace_positive'] += fireplace
+                    self.counts['fireplace_mismatch'] += data['fireplace_mode'] != fireplace
                 if 'water_compressor_request' in data and request is not None:
                     self.counts['water_request_checks'] += 1
                     self.counts['water_request_positive'] += request
@@ -73,10 +82,23 @@ class Evidence:
             self.counts['heater_destination_mismatch'] += heater_water != demand_water
             self.counts['heater_destination_water'] += heater_water
 
+    def pop_filter(self):
+        t, days = self.filter.popleft()
+        clock = closest(self.clock, t)
+        if clock is not None:
+            # The next decrease is at pump noon. Only project a future
+            # crossing if the counter is still positive.
+            due = clock.date() + timedelta(days=days - int(clock.hour < 12))
+            self.filter_dates[due.isoformat()] += 1
+
     def flush(self):
         self.heater.flush()
+        self.subcounters.flush()
         while self.pending:
             self.pop_power()
+        while self.filter:
+            self.pop_filter()
+        self.clock.clear()
         for queue in self.recent.values():
             queue.clear()
         self.previous_power = None
@@ -89,34 +111,49 @@ class Evidence:
             self.flush()
         self.last_time = t
         self.heater.observe(f)
+        self.subcounters.observe(f)
         # A two-second look-ahead lets a closer following status win.
         while self.pending and t - self.pending[0][0] >= 2:
             self.pop_power()
+        while self.filter and t - self.filter[0][0] >= 2:
+            self.pop_filter()
+        while self.clock and t - self.clock[0][0] >= 4:
+            self.clock.popleft()
         for queue in self.recent.values():
             while queue and t - queue[0][0] >= 4:
                 queue.popleft()
         if f.bank == 3:
             self.journal(f)
             return
+        if f.bank == 0 and (data := f.read(0x419, 2)):
+            days = int.from_bytes(data, 'little')
+            if 0 < days < 0xffff:
+                self.filter.append((t, days))
         if f.bank != 1:
             return
+        day = None
+        if clock := f.read(4, 6):
+            h, m, s, d, month, year = clock
+            try:
+                day = datetime(2000 + year, month, d, h, m, s)
+            except ValueError:
+                c['bad_clock'] += 1
+            self.clock.append((t, day))
         if f.read(0x17, 5):
             flags = decode_flags(f)
+            self.subcounters.water.append((t, flags.get('water_demand')))
             self.recent['status'].append((t, flags))
             c['status'] += 1
             c['scheduled_start_samples'] += bool(flags.get('scheduled_boost_start'))
-            if (clock := f.read(4, 6)) and 'day_period' in flags:
-                h, m, s, d, month, year = clock
-                try:
-                    day = datetime(2000 + year, month, d, h, m, s)
-                except ValueError:
-                    c['bad_clock'] += 1
-                else:
-                    c['day_schedule_checks'] += 1
-                    start = 6 if day.weekday() >= 5 else 5
-                    c['day_schedule_mismatch'] += flags['day_period'] != (start <= h < 19)
+            if day is not None and 'day_period' in flags:
+                c['day_schedule_checks'] += 1
+                start = 6 if day.weekday() >= 5 else 5
+                c['day_schedule_mismatch'] += flags['day_period'] != (start <= day.hour < 19)
         if word := f.read(0x145, 2):
-            self.recent['stage'].append((t, int.from_bytes(word, 'little')))
+            outputs = int.from_bytes(word, 'little')
+            self.recent['stage'].append((t, outputs))
+            mask, _ = heater_stages(outputs)
+            self.subcounters.output.append((t, outputs if mask is not None else None))
         if f.read(0x1f9, 0x21b - 0x1f9):
             correction, room, target = struct.unpack('<h4xh24xh', f.read(0x1f9, 34))
             c['room_checks'] += 1
@@ -141,9 +178,13 @@ class Evidence:
                 int.from_bytes(f.read(a, 2), 'little') for a in (0x2e9, 0x313, 0x315, 0x319, 0x321))
             if max(freq, output, additional, total, power_in) > 32767:
                 c['invalid_power'] += 1
+                self.subcounters.power.append((t, None))
                 self.previous_power = None
                 return
             stopped = freq == output == power_in == 0
+            coherent = total == output + additional and (stopped or min(freq, output, power_in) > 0)
+            snapshot = (freq > 0, output, additional, power_in) if coherent else None
+            self.subcounters.power.append((t, snapshot))
             c['power'] += 1
             c['total_mismatch'] += total != output + additional
             c['heater_only'] += stopped and total == additional and additional > 0
@@ -152,7 +193,12 @@ class Evidence:
                 raw = int.from_bytes(b, 'little')
                 if raw <= 2000:
                     request = raw > 0
-            self.pending.append((t, additional, stopped, request))
+            fireplace = None
+            if b := f.read(0x2c7, 2):
+                seconds = int.from_bytes(b, 'little', signed=True)
+                if seconds >= 0:
+                    fireplace = seconds > 0
+            self.pending.append((t, additional, stopped, request, fireplace))
             self.timers(f, freq)
 
     def timers(self, f, frequency):
@@ -197,7 +243,7 @@ def audit(stream):
         if raw[11:18] != b'r' + PREFIX or not valid_frame(raw):
             continue
         f = Frame(t, raw)
-        if f.bank not in (1, 3, 5) or f.address + len(f.data) > 65536:
+        if f.bank not in (0, 1, 3, 5) or f.address + len(f.data) > 65536:
             continue
         key = (f.device, raw[:4].hex())
         if key not in groups:
@@ -208,6 +254,8 @@ def audit(stream):
         data.flush()
         reports.append(dict(device=device, recipient=recipient, counts=dict(data.counts),
                             heater_evidence=dict(data.heater.totals),
+                            subcounter_evidence=dict(data.subcounters.totals),
+                            projected_filter_dates=dict(data.filter_dates),
                             heater_masks=dict(data.stages), journal=data.last_journal))
     return reports
 

@@ -795,6 +795,7 @@ saknar säker tolkning.
 |---|---|---|
 | `01 01` | Högt gastryck | Två avlästa larm på panelen och samma typ vid ett tredje stopp |
 | `01 02` | Inverter alarm | Ett panelbekräftat tillfälle |
+| `01 12` | Troligen dags för filterbyte | Tidpunkter och nedräkning stämmer, behöver jämföras med panelen på 1.70 |
 | `01 xx` | Annat utlöst larm | Typkoden bevaras även om namnet saknas |
 | `00 00` | Annan händelse, ofta vid omstart | Ingen säker information om kvittering |
 | `02 xx`, `03 xx` | Följdhändelser | Exakt betydelse återstår att bekräfta |
@@ -814,7 +815,7 @@ I HA är `Last pump alarm` den senaste posten med händelse 01.
 därför synas som okänt driftstopp även om det finns en äldre larmtext.
 
 `Suspected compressor alarm stop` kräver att senaste journalposten
-är ett av de två kända larmen, att kaminläget är av och att kompressorns
+är ett tryck- eller inverterlarm, att kaminläget är av och att kompressorns
 frekvens, in- och uteffekt är noll i en sammanhängande effektavläsning.
 Status ska vara `2802000010`, `3802000010` eller `2806000010` och ha
 parats med aktuell effekt. Kaminläget gav också `2806000010` vid ett
@@ -972,3 +973,92 @@ observerades `281a000016` med 0 Hz. Därefter kom `280a000010` vid
 13,6 °C avluft, följt av `282a000010` och 29,1 Hz. Inget nytt
 larmstopp indikerades. Vid ett senare stickprov var kompressorn uppe
 i 52,2 Hz. Båda fångsterna gav tillsammans 77 kompletta loggläsningar.
+
+### Kamintid och filterpåminnelse
+
+När kaminläget aktiverades på panelen den 14 november räknade
+`01:02c7` ned från 299 till 232 på 66,6 sekunder. När användaren
+stängde av läget återgick värdet till noll. Av 125 100 svar med en
+status inom två sekunder hade elva både positiv tid och satt kaminbit
+(`01:0014`, mask `04`). Övriga hade båda av. HA visar de rapporterade
+sekunderna i `Fireplace time remaining`. Tiden avser pumpens kaminläge.
+Eldens brinntid går inte att läsa av här.
+
+Händelsen `01 12` inträffade klockan 12.00 både 11 juni och
+17 september 2026. Mellan `03 12` den 19 juni och nästa `01 12` gick
+90 kalenderdagar. En ny `03 12` kom 20 september. Antal dagar till
+filterbyte i `00:0419` minskade vid tolvslaget mitt på dagen. För
+positiva dagtal blir prognosen enligt pumpens egen klocka
+
+```text
+datum + återstående dagar − 1 dag om klockan är före 12.00
+```
+
+Alla 116 999 parningar med klockan inom två sekunder i de sju
+inspelningarna pekade på 18 december 2026 kl. 12.00. Det är upprepade
+beräkningar av samma datum. Typen stämmer även med avkodningen i 2.50.
+En paneljämförelse för 1.70 återstår. Varken filterpåminnelsen eller en
+okänd typ kan på egen hand utlösa indikeringen för kompressorstopp.
+
+### Delräknare för värme och tid
+
+Ett kort svar på `01:0365` innehåller alla fem delräknarna samtidigt.
+`pcap_decode_v170.py` ger dem under `subcounters`. Långa läsningar
+delar gruppen mellan två svar. Analysen hoppar över sådana grupper.
+
+| Bank 01 | Format | Innehåll | Omslag |
+|---|---|---|---|
+| `0371` | U16 LE | Avgiven kompressorvärme | 36 000 Ws |
+| `0373` | U16 LE | Tillskottsvärme | 36 000 Ws |
+| `0377` | U16 LE | Värme till varmvatten | 36 000 Ws |
+| `037b` | U8 | Kompressorns drifttid | 60 s |
+| `037c` | U8 | Total drifttid | 60 s |
+
+Orden vid `0375` och `0379` var genomgående noll. Tolkning saknas.
+36 000 Ws motsvarar ett steg om 0,01 kWh i bank 05. Flera omslag kan
+ske mellan två svar. En differens modulo 36 000 räcker därför för att
+pröva en hypotes men ger ingen säker absolut energi på egen hand.
+
+I `diagnostics_v170.py` redovisas kontrollerna i `subcounter_evidence`.
+Av 133 436 prov i sju inspelningar gav 122 045 par ett användbart
+intervall. De två svaren måste ligga minst en och mindre än 20 sekunder
+isär i samma ström. Differensen i `037c` räknad modulo 60 ska vara positiv
+och skilja mindre än 1,5 sekunder från inspelningstiden. Effekt, status,
+utgångar och heltalsräknare paras var för sig med närmaste svar inom
+två sekunder. Vid kontroll mot effekt krävs samma värde vid båda ändarna.
+Effekten kan ändå ha varierat däremellan.
+
+| Jämförelse med differens | Intervall | Därav aktiva | Avvikelser |
+|---|---:|---:|---:|
+| Kompressortid mot positiv frekvens och effekt | 93 278 | 18 360 | 0 |
+| Kompressortid mot utgångsbit `01` | 87 490 | 12 583 | 0 |
+| Tillskott mot watt × sekunder | 94 003 | 4 128 | 0 |
+| Varmvatten mot total värmeeffekt med varmvattenbehov | 2 370 | 1 353 | 0 |
+| Kompressorvärme mot avgiven effekt | 84 310 | 9 392 | 319 |
+
+I 4 511 intervall gav avgiven effekt och eleffekt olika förutsägelser
+med båda effekterna och tillskottet oförändrade vid ändpunkterna.
+`0371` följde avgiven värme exakt i 4 457 fall och elförbrukning i noll.
+En livstidsräknare för kompressorns el är därmed fortfarande okänd.
+Vid kombination med hela minuter från bank 05 gav 2 080 av 90 100
+intervall ett fel på en minut. Pumpen läser delarna vid olika tidpunkter.
+Därför används delräknarna bara för analys av inspelningar.
+
+### Utgångar vid växling
+
+`01:0145` ger även `Hot water output flag` (mask `20`) och
+`Compressor output flag` (mask `01`). De visas som utgångar i HA.
+Avläsningen säger inget säkert om en fysisk ventil har hunnit röra sig.
+
+Med lika bit `20` vid intervallets båda ändar följde varmvattenräknaren
+summan av kompressorvärme och tillskott i 1 814 intervall. Den stod
+stilla i 14 830 intervall där biten var av. Inga avvikelser hittades
+modulo 36 000 Ws. Fall där båda möjliga svaren var noll uteslöts.
+Behovsbiten `01:0018` mask `04` gav sju avvikelser bland 20 476
+jämförbara intervall i sitt eget urval.
+
+Den 29 november kl. 06.05.25 visade status varmvattenbehov.
+Kl. 06.05.49 var utgångsordet fortfarande `3103` med 500 W tillskott
+och varmvattenutgången av. Kl. 06.06.04 var ordet `3121` med
+varmvattenutgången på. Vid nedvarvning syntes även omvänd ordning.
+Utgångar, behov och uppmätt effekt behöver alltså kunna visas var för sig.

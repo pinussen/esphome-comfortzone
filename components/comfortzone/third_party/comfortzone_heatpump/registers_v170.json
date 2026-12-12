@@ -710,6 +710,26 @@
       ]
     },
     {
+      "id": "fireplace_remaining",
+      "bank": 1,
+      "address": "02c7",
+      "type": "i16",
+      "divisor": 1,
+      "unit": "s",
+      "access": "read",
+      "binding": "fireplace_remaining",
+      "offline_name": "fireplace_remaining_s",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "The November 14 panel trial gave 299 down to 232 seconds, then zero. Positive in all eleven pairs with the fireplace flag and nowhere else in the seven captures."
+      },
+      "raw_bounds": [
+        0,
+        32767
+      ]
+    },
+    {
       "id": "condensing_temperature",
       "bank": 1,
       "address": "02cb",

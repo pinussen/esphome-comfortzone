@@ -173,7 +173,7 @@ class DecodeTest(unittest.TestCase):
         self.assertEqual(result['latest_event']['state_raw'], 0)
         self.assertEqual(result['last_alarm']['alarm'], 'High gas pressure')
         self.assertEqual(result['last_alarm']['slot'], 22)
-        self.assertEqual(result['records'][19]['alarm'], 'Unknown (0x12)')
+        self.assertEqual(result['records'][19]['alarm'], 'Filter change (probable)')
         self.assertEqual(result['records'][12]['datetime'], '2026-06-19T22:25:31')
         self.assertEqual(result['records'][25]['datetime'], '2026-10-16T07:50:45')
         self.assertIsNone(event_snapshot(latest, frame('03790e', 120)))

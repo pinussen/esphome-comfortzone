@@ -45,6 +45,7 @@ integer units and sentinels; presentation divides by the stated divisor.
 | 01:02b8 | hot_water_runtime_remaining | i16 | 1 | s | [0, 15300] | capture |
 | 01:02ba | hot_water_pause_remaining | i16 | 1 | s | [0, 15300] | capture |
 | 01:02c3 | fan_speed_duty | u16 | 10 | % | [0, 1000] | capture |
+| 01:02c7 | fireplace_remaining | i16 | 1 | s | [0, 32767] | capture |
 | 01:02cb | condensing_temperature | i16 | 10 | °C | [-500, 1500] | capture |
 | 01:02cd | condensing_pressure | i16 | 10 | bar | [1, 1000] | capture |
 | 01:02cf | evaporator_pressure | i16 | 10 | bar | [1, 1000] | capture |

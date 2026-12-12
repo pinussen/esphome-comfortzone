@@ -88,6 +88,7 @@ typedef struct
 	Subscribable<int16_t> flow_before_room_correction; // °C * 10
 	Subscribable<int16_t> hot_water_runtime_remaining; // seconds
 	Subscribable<int16_t> hot_water_pause_remaining;   // seconds
+	Subscribable<int16_t> fireplace_remaining;         // pump countdown in seconds
 	Subscribable<int16_t> condensing_temperature;      // °C * 10
 	Subscribable<int16_t> condensing_pressure;         // bar * 10
 	Subscribable<int16_t> evaporator_pressure;         // bar * 10

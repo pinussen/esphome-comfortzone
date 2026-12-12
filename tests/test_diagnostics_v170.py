@@ -21,6 +21,31 @@ def power(frequency=0, additional=0, off=0, start=0):
 
 
 class EX50DiagnosticsTest(unittest.TestCase):
+    def test_filter_noon_in_pump_time(self):
+        def clock(hour, day):
+            return reply(1, 4, bytes([hour, 0, 0, day, 12, 26]))
+        def countdown(days):
+            return reply(0, 0x419, struct.pack('<H', days))
+        frames = [(1, clock(11, 12)), (1.3, countdown(7)), (8, countdown(6)),
+                  (8.3, clock(12, 12)), (15, countdown(5)), (17, clock(12, 14)),
+                  (24, countdown(0)), (24.3, clock(12, 0)), (32, countdown(65535)),
+                  (32.2, clock(12, 13))]
+        self.assertEqual(audit(frames)[0]['projected_filter_dates'], {'2026-12-18': 2})
+
+    def test_fireplace_countdown_and_output_word(self):
+        status = reply(1, 0x13, bytes.fromhex('44 0c 00 00 28 06 00 00 10'))
+        data = bytes.fromhex('2b01') + bytes(0x2e9 - 0x2c9) + power()[21:-1]
+        self.assertEqual(decode(1, 0x2c7, data)['fireplace_remaining_s'], 299)
+        self.assertNotIn('fireplace_remaining_s', decode(1, 0x2c7, bytes.fromhex('ffff')))
+        self.assertNotIn('fireplace_remaining_s', decode(1, 0x2c7, bytes.fromhex('2b')))
+        counts = audit([(1, status), (1.4, reply(1, 0x2c7, data))])[0]['counts']
+        self.assertEqual(counts['fireplace_checks'], 1)
+        self.assertEqual(counts['fireplace_positive'], 1)
+        self.assertEqual(counts['fireplace_mismatch'], 0)
+        self.assertTrue(decode(1, 0x145, bytes.fromhex('0131'))['compressor_output'])
+        self.assertFalse(decode(1, 0x145, bytes.fromhex('2030'))['compressor_output'])
+        self.assertNotIn('compressor_output', decode(1, 0x145, bytes.fromhex('ffff')))
+
     def test_meter_intervals(self):
         self.assertTrue(bracket([(0, True), (10, True)], 1, 8))
         self.assertFalse(bracket([(0, False), (10, False)], 1, 8))

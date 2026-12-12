@@ -110,6 +110,7 @@ class EspHomeRS485Interface;
     void set_compressor_off_timer_sensor(sensor::Sensor *value) { compressor_off_timer_ = value; }
     void set_compressor_start_timer_sensor(sensor::Sensor *value) { compressor_start_timer_ = value; }
     void set_compressor_run_timer_sensor(sensor::Sensor *value) { compressor_run_timer_ = value; }
+    void set_fireplace_remaining_sensor(sensor::Sensor *value) { fireplace_remaining_ = value; }
     void set_heater_stage_1_starts_sensor(sensor::Sensor *value) { heater_stage_1_starts_ = value; }
     void set_heater_stage_2_starts_sensor(sensor::Sensor *value) { heater_stage_2_starts_ = value; }
     void set_heater_stage_3_starts_sensor(sensor::Sensor *value) { heater_stage_3_starts_ = value; }
@@ -168,6 +169,8 @@ class EspHomeRS485Interface;
     void set_heating_demand_sensor(binary_sensor::BinarySensor *value) { heating_demand_ = value; }
     void set_water_demand_sensor(binary_sensor::BinarySensor *value) { water_demand_ = value; }
     void set_water_compressor_request_sensor(binary_sensor::BinarySensor *value) { water_compressor_request_ = value; }
+    void set_water_output_sensor(binary_sensor::BinarySensor *value) { water_output_ = value; }
+    void set_compressor_output_sensor(binary_sensor::BinarySensor *value) { compressor_output_ = value; }
     void set_cold_weather_sensor(binary_sensor::BinarySensor *value) { cold_weather_ = value; }
     void set_day_period_sensor(binary_sensor::BinarySensor *value) { day_period_ = value; }
     void set_scheduled_start_sensor(binary_sensor::BinarySensor *value) { scheduled_start_ = value; }
@@ -294,6 +297,7 @@ class EspHomeRS485Interface;
     sensor::Sensor *compressor_off_timer_{nullptr};
     sensor::Sensor *compressor_start_timer_{nullptr};
     sensor::Sensor *compressor_run_timer_{nullptr};
+    sensor::Sensor *fireplace_remaining_{nullptr};
     sensor::Sensor *heater_stage_1_starts_{nullptr};
     sensor::Sensor *heater_stage_2_starts_{nullptr};
     sensor::Sensor *heater_stage_3_starts_{nullptr};
@@ -365,6 +369,8 @@ class EspHomeRS485Interface;
     binary_sensor::BinarySensor *heating_demand_{nullptr};
     binary_sensor::BinarySensor *water_demand_{nullptr};
     binary_sensor::BinarySensor *water_compressor_request_{nullptr};
+    binary_sensor::BinarySensor *water_output_{nullptr};
+    binary_sensor::BinarySensor *compressor_output_{nullptr};
     binary_sensor::BinarySensor *cold_weather_{nullptr};
     binary_sensor::BinarySensor *day_period_{nullptr};
     binary_sensor::BinarySensor *scheduled_start_{nullptr};

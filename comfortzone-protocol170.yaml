@@ -47,6 +47,11 @@ sensor:
       entity_category: diagnostic
       filters:
         - timeout: 90s
+    fireplace_remaining:
+      name: "Fireplace time remaining"
+      entity_category: diagnostic
+      filters:
+        - timeout: 90s
     condensing_temperature:
       name: "Condensing temperature"
       entity_category: diagnostic
@@ -212,6 +217,12 @@ binary_sensor:
       entity_category: diagnostic
     water_compressor_request:
       name: "Hot water compressor request"
+      entity_category: diagnostic
+    water_output:
+      name: "Hot water output flag"
+      entity_category: diagnostic
+    compressor_output:
+      name: "Compressor output flag"
       entity_category: diagnostic
     cold_weather:
       name: "Pump cold weather flag"

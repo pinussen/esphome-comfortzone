@@ -48,6 +48,7 @@ static const Field fields_v170[] = {
     {1, 2, 0x02b8, true, 0LL, 15300LL, +[](COMFORTZONE_STATUS &s, int64_t v) { s.hot_water_runtime_remaining = static_cast<int16_t>(v); }},
     {1, 2, 0x02ba, true, 0LL, 15300LL, +[](COMFORTZONE_STATUS &s, int64_t v) { s.hot_water_pause_remaining = static_cast<int16_t>(v); }},
     {1, 2, 0x02c3, false, 0LL, 1000LL, +[](COMFORTZONE_STATUS &s, int64_t v) { s.fan_speed_duty = static_cast<uint16_t>(v); }},
+    {1, 2, 0x02c7, true, 0LL, 32767LL, +[](COMFORTZONE_STATUS &s, int64_t v) { s.fireplace_remaining = static_cast<int16_t>(v); }},
     {1, 2, 0x02cb, true, -500LL, 1500LL, +[](COMFORTZONE_STATUS &s, int64_t v) { s.condensing_temperature = static_cast<int16_t>(v); }},
     {1, 2, 0x02cd, true, 1LL, 1000LL, +[](COMFORTZONE_STATUS &s, int64_t v) { s.condensing_pressure = static_cast<int16_t>(v); }},
     {1, 2, 0x02cf, true, 1LL, 1000LL, +[](COMFORTZONE_STATUS &s, int64_t v) { s.evaporator_pressure = static_cast<int16_t>(v); }},

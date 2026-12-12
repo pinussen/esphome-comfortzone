@@ -209,3 +209,19 @@ and `Hot water energy` rose 3.87 kWh. The 0.01 kWh difference is consistent
 with the counters' resolution. Adding hot-water heat to the heater's
 electricity would count the same contribution twice. See `PROTOKOLL-170.md`
 and the `heater_evidence` output of `diagnostics_v170.py` for the checks.
+
+### Sub-unit counters
+
+Bank 01 carries remainders for compressor heat (0371), additional heat
+(0373) and hot water heat (0377) in watt-seconds modulo 36,000. In 4,511
+intervals where electrical input and heat predicted different changes,
+4,457 matched heat exactly and none matched electrical input. For hot
+water, bit 0x20 in the output word at 0145 agreed with the heat credited
+to that circuit in all 16,644 informative intervals with matching endpoint
+flags. This is useful for checking the route during a transition.
+
+The two second counters at 037b and 037c and the three heat remainders
+are available only in the capture decoder. The whole counters in bank 05
+are sampled separately. Combining them directly can introduce false
+increases and decreases. Keep using the electrical input measurements
+for energy accounting. See `subcounter_evidence` for the independent checks.

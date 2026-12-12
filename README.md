@@ -59,12 +59,14 @@ See [PROTOKOLL-170.md](PROTOKOLL-170.md) for evidence and coverage limitations.
 | Last pump alarm / code / time | Most recent alarm raised in the 30-entry journal. The pump clock supplies the displayed local time. Unknown types retain their hex code. |
 | Last pump event | Newest record including events after an alarm. The two bytes are event kind and type. |
 | Pump event log fresh | Two matching complete reads confirmed the journal within three minutes. A new cursor invalidates the live indication until reconfirmed. |
-| Suspected compressor alarm stop | Known alarm as newest event, matching stop profile, fireplace off and coherent stopped compressor. An unavailable value means insufficient evidence. |
+| Suspected compressor alarm stop | High gas pressure or inverter alarm as newest event, matching stop profile, fireplace off and coherent stopped compressor. An unavailable value means insufficient evidence. |
 | Electric heater only | Positive heater power while the compressor is stopped. This is common during normal defrost and boost. |
 | Electric heater stage mask | A text cross-check against the additional power sensor for the 6 kW EX50. Exclude it from energy sums. |
 | Electric heater destination estimate | `heating`, `hot_water`, `off` or `unknown`. Active estimates require agreement between the output word, water demand and power. This leaves the electrical totals unchanged. |
 | Electric heater stage 1–4 starts (candidate) | Optional cumulative output activation counts from the long bank 05 read. Disabled by default. These do not measure energy or verify relay movement. |
 | Hot water demand / Hot water compressor request | Can differ while the heater supplies hot water. Either may remain active during defrost. |
+| Hot water output flag / Compressor output flag | Control outputs sampled independently of demand. They can lag a request or precede a change in measured power. They cannot verify mechanical operation. |
+| Fireplace time remaining | Last remaining seconds reported by the controller. Updates arrive at the pump polling rate. |
 | Scheduled hot water boost start | A short pulse observed at the start of weekly boost. It cannot certify the outcome of the cycle. |
 | Flow before room correction / Flow room correction | The two contributions to Target flow water temperature on the observed Out & In installation. |
 
@@ -73,6 +75,7 @@ for fault triage and confirm on the panel. No alarm is reset automatically.
 The optional package also exposes pressure estimates, hot water and compressor
 timers, the cold weather flag and settings. Some less common diagnostics are
 disabled by default. Values labelled **candidate** need a panel comparison.
+Alarm type `0x12` is labelled **Filter change (probable)** pending confirmation on a 1.70 panel.
 
 ## Home Assistant controls (protocol 170)
 
