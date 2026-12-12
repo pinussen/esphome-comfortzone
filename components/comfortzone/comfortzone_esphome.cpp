@@ -5,6 +5,9 @@
 #include <cstring>
 #include <vector>
 #include "comfortzone_heatpump.h"
+#if HP_PROTOCOL == HP_PROTOCOL_1_7 && defined(USE_TEXT_SENSOR)
+#include "comfortzone_alarm.h"
+#endif
 #include "esphome_rs485.h"
 #include "comfortzone_probe.h"
 #include "esp_rom_sys.h"
@@ -44,7 +47,7 @@ namespace esphome::comfortzone
     if (context) static_cast<sensor::Sensor *>(context)->publish_state(value);
   }
 
-  static void on_frequency_sensor_update(int16_t value, void *context)
+  static void on_tenths_sensor_update(int16_t value, void *context)
   {
     if (!context)
     {
@@ -447,15 +450,38 @@ namespace esphome::comfortzone
     status.hot_water_extra_setting.subscribe(on_temperature_sensor_update, hot_water_extra_setting_);
     status.hot_water_extra_time.subscribe(on_integer_sensor_update, hot_water_extra_time_);
     status.normal_fan_speed.subscribe(on_temperature_sensor_update, normal_fan_speed_);
-    status.hot_water_compressor_min_frequency.subscribe(on_frequency_sensor_update, hot_water_compressor_min_frequency_);
-    status.hot_water_compressor_max_frequency.subscribe(on_frequency_sensor_update, hot_water_compressor_max_frequency_);
+    status.hot_water_compressor_min_frequency.subscribe(on_tenths_sensor_update, hot_water_compressor_min_frequency_);
+    status.hot_water_compressor_max_frequency.subscribe(on_tenths_sensor_update, hot_water_compressor_max_frequency_);
     status.pending_alarm_mask.subscribe(on_days_sensor_update, pending_alarm_mask_);
     status.acknowledged_alarm_mask.subscribe(on_days_sensor_update, acknowledged_alarm_mask_);
+#if HP_PROTOCOL == HP_PROTOCOL_1_7
+    status.flow_before_room_correction.subscribe(on_tenths_sensor_update, flow_before_room_correction_);
+    status.flow_room_correction.subscribe(on_tenths_sensor_update, flow_room_correction_);
+    status.hot_water_runtime_remaining.subscribe(on_integer_sensor_update, hot_water_runtime_remaining_);
+    status.hot_water_pause_remaining.subscribe(on_integer_sensor_update, hot_water_pause_remaining_);
+    status.condensing_temperature.subscribe(on_tenths_sensor_update, condensing_temperature_);
+    status.condensing_pressure.subscribe(on_tenths_sensor_update, condensing_pressure_);
+    status.evaporator_pressure.subscribe(on_tenths_sensor_update, evaporator_pressure_);
+    status.pressure_ratio.subscribe(on_tenths_sensor_update, pressure_ratio_);
+    status.heating_frequency_request.subscribe(on_tenths_sensor_update, heating_frequency_request_);
+    status.hot_water_frequency_request.subscribe(on_tenths_sensor_update, hot_water_frequency_request_);
+    status.compressor_frequency_request.subscribe(on_tenths_sensor_update, compressor_frequency_request_);
+    status.compressor_off_timer.subscribe(on_integer_sensor_update, compressor_off_timer_);
+    status.compressor_start_timer.subscribe(on_integer_sensor_update, compressor_start_timer_);
+    status.compressor_run_timer.subscribe(on_integer_sensor_update, compressor_run_timer_);
+    status.cw_heater_allowed.subscribe(on_tenths_sensor_update, cw_heater_allowed_);
+    status.circulation_pump_setting.subscribe(on_tenths_sensor_update, circulation_pump_setting_);
+    status.hot_water_hysteresis.subscribe(on_tenths_sensor_update, hot_water_hysteresis_);
+    status.fan_low_adjustment.subscribe(on_tenths_sensor_update, fan_low_adjustment_);
+    status.fan_boost_adjustment.subscribe(on_tenths_sensor_update, fan_boost_adjustment_);
+    status.heating_compressor_min_frequency.subscribe(on_tenths_sensor_update, heating_compressor_min_frequency_);
+    status.heating_compressor_max_frequency.subscribe(on_tenths_sensor_update, heating_compressor_max_frequency_);
+#endif
 
     status.expansion_valve_calculated_setting.subscribe(on_temperature_sensor_update, expansion_valve_calculated_setting_);
     status.expansion_valve_temperature_difference.subscribe(on_temperature_sensor_update, expansion_valve_temperature_difference_);
 
-    status.heatpump_current_compressor_frequency.subscribe(on_frequency_sensor_update, heatpump_current_compressor_frequency_);
+    status.heatpump_current_compressor_frequency.subscribe(on_tenths_sensor_update, heatpump_current_compressor_frequency_);
     status.heatpump_current_compressor_power.subscribe(on_power_sensor_update, heatpump_current_compressor_power_);
     status.heatpump_current_add_power.subscribe(on_power_sensor_update, heatpump_current_add_power_);
     status.heatpump_current_total_power.subscribe(on_power_sensor_update, heatpump_current_total_power_);
@@ -494,8 +520,8 @@ namespace esphome::comfortzone
 #if HP_PROTOCOL != HP_PROTOCOL_1_7
     status.extra_hot_water_setting.subscribe(on_bool_sensor_update, extra_hot_water_setting_);
     status.fireplace_mode_enabled.subscribe(on_bool_sensor_update, fireplace_mode_);
-#endif
     status.defrost_enabled.subscribe(on_bool_sensor_update, defrost_enabled_);
+#endif
 #endif
 
 #ifdef USE_TEXT_SENSOR
@@ -709,6 +735,18 @@ namespace esphome::comfortzone
                result.raw_status[3], result.raw_status[4]);
     if (raw_status_ && (!raw_status_->has_state() || raw_status_->state != raw))
       raw_status_->publish_state(raw);
+    auto changed = [](text_sensor::TextSensor *sensor, const char *value) {
+      if (sensor && (!sensor->has_state() || sensor->state != value)) sensor->publish_state(value);
+    };
+    if (heater_stages_) changed(heater_stages_, HeaterStageText170(result).text);
+    const auto &events = heatpump_->events_170();
+    if (events.count() && (last_alarm_ || last_alarm_code_ || last_alarm_time_ || last_pump_event_)) {
+      const AlarmText170 values(events);
+      changed(last_alarm_code_, values.code);
+      changed(last_alarm_, values.alarm);
+      changed(last_alarm_time_, values.time);
+      changed(last_pump_event_, values.last_event);
+    }
     const char *mode = result.mode == CZMD_ROOM_HEATING ? "heating" :
                        result.mode == CZMD_HOT_WATER ? "hot_water" :
                        result.mode == CZMD_IDLE ? "idle" : "unknown";
@@ -726,6 +764,16 @@ namespace esphome::comfortzone
     };
     publish(extra_hot_water_setting_, heatpump_->extra_water_fresh(), state.extra_hot_water_setting);
     publish(fireplace_mode_, heatpump_->fireplace_fresh(), state.fireplace_mode_enabled);
+    publish(defrost_enabled_, result.defrost_known, result.defrost);
+    publish(electric_heater_only_, result.heater_only_known, result.heater_only);
+    publish(alarm_log_fresh_, true, heatpump_->events_fresh());
+    publish(suspected_alarm_stop_, result.alarm_stop_known, result.alarm_stop);
+    publish(heating_demand_, result.demand_known, result.heating_demand);
+    publish(water_demand_, result.demand_known, result.water_demand);
+    publish(water_compressor_request_, result.demand_known, result.water_compressor_request);
+    publish(cold_weather_, result.demand_known, result.cold_weather);
+    publish(day_period_, result.day_period_known, result.day_period);
+    publish(scheduled_start_, result.scheduled_start_known, result.scheduled_start);
     publish(room_heating_in_progress_, result.production_known, result.mode == CZMD_ROOM_HEATING);
     publish(hot_water_production_, result.production_known, result.mode == CZMD_HOT_WATER);
 #endif
@@ -741,7 +789,7 @@ namespace esphome::comfortzone
     ESP_LOGCONFIG(TAG, "Physical RX edge detection: %s (GPIO%d)",
                   rs485_adapter_->edge_detection_ready() ? "enabled" : "disabled", rx_idle_pin_);
 #if HP_PROTOCOL == HP_PROTOCOL_1_7
-    ESP_LOGCONFIG(TAG, "Protocol 170: bounded register ranges; fan, curve and hot water controls");
+    ESP_LOGCONFIG(TAG, "Protocol 170: event journal, defrost and flow diagnostics");
 #endif
   }
 

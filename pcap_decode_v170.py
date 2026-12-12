@@ -22,12 +22,19 @@ PREFIX = bytes.fromhex(REGISTER_SCHEMA['prefix'])
 REGISTER_TYPES = {'u8': (1, False), 'u16': (2, False), 'i16': (2, True), 'u32': (4, False)}
 
 
+def _crc_byte(value):
+    for _ in range(8):
+        value = (value >> 1) ^ (0x8c if value & 1 else 0)
+    return value
+
+
+_CRC_TABLE = bytes(map(_crc_byte, range(256)))
+
+
 def crc8(data):
     crc = 0
     for b in data:
-        crc ^= b
-        for _ in range(8):
-            crc = (crc >> 1) ^ (0x8c if crc & 1 else 0)
+        crc = _CRC_TABLE[crc ^ b]
     return crc
 
 
@@ -105,6 +112,58 @@ def valid_frame(p):
             and crc8(p[:-1]) == p[-1])
 
 
+def heater_stages(word):
+    """Return the raw stage mask and optional wattage for the observed 6 kW EX50."""
+    if word & 0xfec0 != 0x3000:
+        return None, None
+    mask = word & 0x1e
+    watts = (mask & 14) * 250 + (2500 if mask & 16 else 0)
+    return mask, None if 0x10 <= mask < 0x16 else watts
+
+
+def decode_flags(f):
+    """EX50 status for a single validated bank 1 reply. Requests can overlap."""
+    result = {}
+    if (b := f.read(0x145, 2)) is not None:
+        mask, watts = heater_stages(int.from_bytes(b, 'little'))
+        if mask is not None:
+            result.update(heater_stage_mask=mask, ex50_heater_stage_w=watts)
+    if (b := f.read(0x13, 2)) is not None:
+        result['fireplace_mode'] = bool(b[1] & 4)
+    status = f.read(0x17, 5)
+    if not status:
+        return result
+    result['raw_status'] = status.hex()
+    group, mode, a, b, tail = status
+    if group not in (0x20, 0x23, 0x28, 0x2b, 0x30, 0x38) or a or b:
+        return result
+    if flags := f.read(0x13, 4):
+        result['day_period'] = bool(flags[0] & 4)
+        if flags[3] in (0, 0x20, 0xa0) and bool(flags[3] & 0x20) == bool(group & 1):
+            result['scheduled_boost_start'] = flags[3] == 0xa0
+    defrost = tail == 0x16 and (mode & 0xf9) == 0x18
+    other = tail == 0x10 and mode in (
+        0x02, 0x06, 0x08, 0x0a, 0x0c, 0x0e, 0x28, 0x2a, 0x2c, 0x2e,
+        0x3a, 0x3c, 0x3e, 0xa8, 0xaa, 0xae, 0xba, 0xbe)
+    if defrost or other:
+        result.update(defrost=defrost, heating_demand=bool(mode & 2),
+                      water_demand=bool(mode & 4), cold_weather=bool(group & 0x10),
+                      water_compressor_request=bool(group & 8) and mode & 0x0c == 0x0c)
+    return result
+
+
+def candidate_schedule(f):
+    """Only whole four-byte records, aligned to observed EX50 bank 3 slots."""
+    slots = []
+    for address in range(0xf1e, 0xf32, 4):
+        if record := f.read(address, 4):
+            day, hour, minute, action = record
+            if day in (1, 2, 3, 4, 5, 6, 7, 9, 10) and hour < 24 and minute < 60 and action in (6, 7, 8):
+                slots.append({'address': f'{address:04x}', 'day_code': day,
+                              'time': f'{hour:02d}:{minute:02d}', 'action_code': action})
+    return slots
+
+
 def decode_fields(f):
     """Schema read mappings plus explicitly marked experimental candidates."""
     result = {}
@@ -123,12 +182,26 @@ def decode_fields(f):
             value if field.get('offline_raw', False) else value / field['divisor'])
     if f.bank == 0:
         if (b := f.read(0x0e, 2)) is not None:
-            # Matches documented v180 capture codes at the same byte address.
-            # Still needs a protocol-170 panel comparison; offline only.
+            # Retain the old keys. The EX50 panel test confirmed the low
+            # two bits. Other flags in this word may change independently.
             code = int.from_bytes(b, 'little')
             result['candidate_hot_water_priority_code'] = f'{code:04x}'
-            result['candidate_hot_water_priority'] = {0x4151: 'low', 0x4152: 'normal', 0x4153: 'high'}.get(code)
+            result['candidate_hot_water_priority'] = {1: 'low', 2: 'normal', 3: 'high'}.get(code & 3)
     if f.bank == 1:
+        result.update(decode_flags(f))
+        if (b := f.read(0x47b, 4)) is not None:
+            result['candidate_version_bytes'] = b.hex(' ')
+        if 'target_flow_c' in result and 'flow_room_correction_k' in result:
+            result['flow_before_room_correction_c'] = round(
+                result['target_flow_c'] - result['flow_room_correction_k'], 1)
+        if (b := f.read(0x2e9, 0x323 - 0x2e9)) is not None:
+            frequency, output, additional, total, power_in = (
+                struct.unpack_from('<H', b, a - 0x2e9)[0]
+                for a in (0x2e9, 0x313, 0x315, 0x319, 0x321))
+            off = frequency == power_in == output == 0
+            running = all(0 < x <= 32767 for x in (frequency, output, power_in))
+            if (off or running) and output + additional == total <= 32767:
+                result['electric_heater_only'] = off and additional > 0
         if (b := f.read(4, 6)) is not None:
             hour, minute, second, day, month, year = b
             try:
@@ -144,33 +217,57 @@ def decode_fields(f):
                 vals = struct.unpack('<12f', b)
                 result[f'candidate_float_temperatures_{addr:04x}'] = [
                     round(v/10, 5) if abs(v) < 1e6 else None for v in vals]
+    if f.bank == 3 and (slots := candidate_schedule(f)):
+        result['candidate_schedule'] = slots
     return result
 
 
-def event_snapshot(latest, f, max_age=10):
-    if f.bank != 3:
+def event_snapshot(latest, f, max_age=2):
+    """Return one complete EX50 journal read. Firmware requires two matching reads."""
+    if f.bank != 3 or f.address != 0xe79:
         return None
-    # Contiguous log region: header byte + 30 records of 14 bytes + trailer.
-    parts = [latest.get((f.device, 3, a)) for a in (0xd15, 0xdc7, 0xe79)]
-    if any(p is None or not 0 <= f.time-p.time <= max_age for p in parts):
+    addresses = (0xd15, 0xdc7, 0xe79)
+    parts = [latest.get((f.device, 3, a)) for a in addresses]
+    if any(p is None or p.device != f.device or p.bank != 3 or p.address != a or
+           p.raw[:4] != f.raw[:4] or p.raw[11:18] != b'r' + PREFIX or not valid_frame(p.raw)
+           for p, a in zip(parts, addresses)):
         return None
-    if any(len(p.data) < size for p, size in zip(parts, (178, 178, 66))):
+    if parts[-1] != f or not parts[0].time <= parts[1].time <= f.time <= parts[0].time + max_age:
+        return None
+    if tuple(len(p.data) for p in parts) not in ((178, 178, 66), (178, 178, 178)):
         return None
     # The third address is read both as a 66-byte and a 178-byte block.
     data = b''.join(p.data[:size] for p, size in zip(parts, (178, 178, 66)))
-    rows = []
+    cursor = data[0]
+    if cursor >= 30:
+        return None
+    rows = []  # physical slots, preserving compatibility with previous reports
     for slot in range(30):
         b = data[1+14*slot:15+14*slot]
+        if b in (bytes(14), b'\xff' * 14):
+            continue
+        if len(rows) != slot:  # no gaps in a partially populated ring
+            return None
         day, month, year, hour, minute, second = b[:6]
         try:
             when = datetime(2000+year, month, day, hour, minute, second).isoformat()
         except ValueError:
-            when = None
-        rows.append({'slot': slot, 'datetime': when, 'state_raw': b[6],
-                     'code_raw': b[7], 'extra_hex': b[8:].hex(), 'raw_hex': b.hex()})
-    return {'device': f.device, 'capture_time': f.time, 'header_raw': data[0],
+            return None
+        row = {'slot': slot, 'datetime': when, 'state_raw': b[6],
+               'code_raw': b[7], 'extra_hex': b[8:].hex(), 'raw_hex': b.hex()}
+        if b[6] == 1:
+            row['alarm'] = {1: 'High gas pressure', 2: 'Inverter alarm'}.get(
+                b[7], f'Unknown (0x{b[7]:02X})')
+        rows.append(row)
+    if not rows or (len(rows) < 30 and len(rows) != cursor):
+        return None
+    newest_first = (rows[cursor:] + rows[:cursor])[::-1]
+    return {'device': f.device, 'capture_time': f.time, 'header_raw': cursor,
             'trailer_raw': data[-1], 'source_times': [p.time for p in parts],
-            'interpretation': 'Dated event ring candidate; state/code meanings unverified',
+            'interpretation': 'Pump local time. Slot order follows the next-write index. History alone cannot establish an active fault.',
+            'newest_first_slots': [r['slot'] for r in newest_first],
+            'latest_event': newest_first[0],
+            'last_alarm': next((r for r in newest_first if 'alarm' in r), None),
             'records': rows}
 
 
@@ -178,6 +275,7 @@ def analyze(path):
     counts = Counter()
     byreg = defaultdict(list)
     latest = {}
+    journal = {}
     overlaps = defaultdict(Counter)
     fields = []
     events = {}
@@ -219,8 +317,23 @@ def analyze(path):
         latest[f.device, f.bank, f.address] = f
         if decoded := decode_fields(f):
             fields.append({'capture_time': t, 'device': f.device, 'register': f.reg, **decoded})
-        if snapshot := event_snapshot(latest, f):
-            fingerprint = (f.device, snapshot['header_raw'], tuple(r['raw_hex'] for r in snapshot['records']))
+        if f.bank != 3 or f.address not in (0xd15, 0xdc7, 0xe79):
+            continue
+        if f.address == 0xd15:
+            journal[f.device] = {}
+        pending = journal.get(f.device)
+        if pending is None:
+            continue
+        if (f.device, 3, f.address) in pending:
+            journal.pop(f.device)
+            continue
+        pending[f.device, 3, f.address] = f
+        if f.address != 0xe79:
+            continue
+        if snapshot := event_snapshot(journal.pop(f.device), f):
+            fingerprint = (f.device, f.raw[:4], snapshot['header_raw'], snapshot['trailer_raw'],
+                           tuple(r['raw_hex'] for r in snapshot['records']))
+            snapshot['complete_reads'] = events.get(fingerprint, {}).get('complete_reads', 0) + 1
             events[fingerprint] = snapshot
     regs = []
     for (device, reg), frames in sorted(byreg.items()):
@@ -238,6 +351,7 @@ def analyze(path):
                          for (d,bank,a,b,s,e),c in sorted(overlaps.items())],
             'decoded_fields': fields, 'event_snapshots': list(events.values()),
             'caveats': ['Identical payloads are not automatically retransmissions.',
+                        'Event snapshots count complete reads. Firmware requires two matching reads within 180 seconds.',
                         '100ms metric detects rapid repeats, not their cause.',
                         'Overlap comparisons use replies at most 10 seconds apart, not atomic snapshots.',
                         'No memory-card presence information is inferred from traffic.']}

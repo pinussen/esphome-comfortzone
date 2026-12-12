@@ -29,9 +29,9 @@ Do not substitute either for the daily electrical input sensors in HA Energy.
   Truncated fields and replies from another pump are not combined with old buffer contents.
 - Actual compressor frequency uses panel-checked register `01:02e9`; the old
   `01:02d5` could retain a heating request during hot water production or a stop.
-- Optional `comfortzone-protocol170.yaml`: ventilation Low/Normal/High, heating curve,
-  start/stop extra-hot-water and fireplace buttons, on-demand clock synchronization,
-  eleven additional sensors, pump clock and write result.
+- Optional `comfortzone-protocol170.yaml` adds ventilation and water priority,
+  heating curve, extra hot water, fireplace, clock synchronization, the pump
+  journal and operating diagnostics.
 - A single asynchronous write at a time: up to 15 seconds waiting for a safe bus gap,
   then 200 ms for acknowledgement. Values are not confirmed merely because a request
   was queued. No automatic resend after a missing acknowledgement.
@@ -46,11 +46,31 @@ Do not substitute either for the daily electrical input sensors in HA Energy.
 The user confirmed that the change from 32 to 29.1 °C was made deliberately in
 Home Assistant. The later 29.1 °C readbacks therefore confirm that HA control
 worked; they are not evidence of the pump reverting the setting.
-Observed normal heating/hot-water profiles now provide mode, allocated input
-power and CoP when paired with fresh, complete measurements. Unknown transitions,
-defrost and additional-heater allocation remain unresolved. Missing or stale
-measurements stay unavailable; per-use daily totals exclude those intervals.
+Observed normal heating/hot-water profiles provide mode, allocated input
+power and CoP when paired with fresh, complete measurements. Defrost has
+its own indicator. Per-use daily energy excludes intervals with uncertain
+allocation, including defrost and additional heater operation.
 See [PROTOKOLL-170.md](PROTOKOLL-170.md) for evidence and coverage limitations.
+
+## Reading the EX50 diagnostics
+
+| Home Assistant entity | Meaning |
+| --- | --- |
+| Last pump alarm / code / time | Most recent alarm raised in the 30-entry journal. The pump clock supplies the displayed local time. Unknown types retain their hex code. |
+| Last pump event | Newest record including events after an alarm. The two bytes are event kind and type. |
+| Pump event log fresh | Two matching complete reads confirmed the journal within three minutes. A new cursor invalidates the live indication until reconfirmed. |
+| Suspected compressor alarm stop | Known alarm as newest event, matching stop profile, fireplace off and coherent stopped compressor. An unavailable value means insufficient evidence. |
+| Electric heater only | Positive heater power while the compressor is stopped. This is common during normal defrost and boost. |
+| Electric heater stage mask | A text cross-check against the additional power sensor for the 6 kW EX50. Exclude it from energy sums. |
+| Hot water demand / Hot water compressor request | Can differ while the heater supplies hot water. Either may remain active during defrost. |
+| Scheduled hot water boost start | A short pulse observed at the start of weekly boost. It cannot certify the outcome of the cycle. |
+| Flow before room correction / Flow room correction | The two contributions to Target flow water temperature on the observed Out & In installation. |
+
+Historical entries remain visible during silence. Use the live stop indicator
+for fault triage and confirm on the panel. No alarm is reset automatically.
+The optional package also exposes pressure estimates, hot water and compressor
+timers, the cold weather flag and settings. Some less common diagnostics are
+disabled by default. Values labelled **candidate** need a panel comparison.
 
 ## Home Assistant controls (protocol 170)
 
@@ -61,8 +81,9 @@ Include `comfortzone-protocol170.yaml` alongside the main package to expose:
 | Heating and hot-water target | Two climate entities in the main package | Pump-confirmed writes |
 | Ventilation mode | Select: Low / Normal / High | Existing fan command |
 | Heating curve | Number, 1–10 | Readback updates the value |
-| Extra hot water | Start / Stop buttons | No verified persistent boost-state readback |
-| Fireplace mode | Start / Stop buttons | Same asynchronous commands as the existing API actions; active-state readback is not mapped |
+| Hot water priority | Select with Low, Normal and High | Read back from the pump |
+| Extra hot water | Start / Stop buttons | Extra hot water setting shows the boost request |
+| Fireplace mode | Start / Stop buttons | Fireplace mode active shows the panel flag |
 | Pump time | Synchronize pump time button | Uses `sntp_time` and its configured local timezone; verifies a later full clock reply |
 
 Time synchronization is manual by default. It writes
@@ -219,10 +240,15 @@ python3 tests/run_host_tests.py --fastcrc /path/to/FastCRC
 python3 tests/run_host_tests.py --fastcrc /path/to/FastCRC --protocol 180
 python3 -m unittest discover -s tests -p 'test_*.py'
 python3 pcap_decode_v170.py capture.pcap --output decoded.json
+python3 diagnostics_v170.py first.pcap second.pcap > checks.json
 ```
 
-The host runner supports protocols 160/170/180/221 and optional PCAP paths.
+The host runner supports protocols 160/170/180/221/250 and optional PCAP paths.
 It compiles the real C++ decoder with a fake UART/clock under ASan/UBSan.
+Use `diagnostics_v170.py` for long captures. It streams the data, groups by
+file and endpoints, checks the observed relationships and reports the latest
+complete journal read. Its counts are samples. The firmware additionally
+requires two matching reads before publishing the journal.
 Tests and example configs contain no Wi-Fi/API credentials and do not contact a pump.
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the two-repository workflow and captures.
 
@@ -231,8 +257,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the two-repository workflow and captu
 
 `register_coverage_v170.py capture.pcap --output coverage.json` inventories observed
 register addresses, scalar-schema coverage and changing bytes. It keeps devices
-and banks separate and does not name undocumented values. The latest findings,
-including a cross-version hot-water-priority candidate, are in PROTOKOLL-170.md.
+and banks separate and does not name undocumented values. See PROTOKOLL-170.md
+for evidence including the hot water priority panel test.
 
 `traffic_report_v170.py capture.pcap --output traffic.json` summarizes unchanged
 replies, receipt intervals, capture gaps and raw status transitions. Historical

@@ -9,6 +9,7 @@
 #include "../components/comfortzone/comfortzone_probe.h"
 #include "../components/comfortzone/comfortzone_energy.h"
 #include "clock_sync_test.h"
+#include "alarm_text_test.h"
 #endif
 
 int main(int argc, char **argv) {
@@ -17,6 +18,7 @@ int main(int argc, char **argv) {
   test_panel_controls();
 #ifdef TEST_ESPHOME_PROBE
   test_clock_sync();
+  test_alarm_text();
   {
     esphome::comfortzone::ObservedPower power;
     assert(power.sample(NAN,0)==0);
@@ -444,18 +446,39 @@ int main(int argc, char **argv) {
     assert(t.frames==t.crc_errors+t.read_requests+t.write_requests+t.read_replies+t.write_replies);
   }
   size_t replayed = 0;
-  if (argc == 2) {
+  for (int file = 1; file < argc; ++file) {
+    // Separate captures may be days apart or come from different pumps.
     Bus bus; comfortzone_heatpump hp(&bus);
-    std::ifstream input(argv[1], std::ios::binary);
-    uint16_t size;
-    while (input.read(reinterpret_cast<char *>(&size), sizeof(size))) {
+    std::ifstream input(argv[file], std::ios::binary);
+    assert(input.is_open());
+    unsigned alarm_stops = 0, journal_reads = 0, heater_only = 0, defrost = 0;
+    byte head[6];
+    while (input.read(reinterpret_cast<char *>(head), sizeof(head))) {
+      test_millis = uint32_t(head[0]) | uint32_t(head[1]) << 8 |
+                    uint32_t(head[2]) << 16 | uint32_t(head[3]) << 24;
+      const unsigned size = head[4] | head[5] << 8;
       std::vector<byte> f(size);
       assert(input.read(reinterpret_cast<char *>(f.data()), size));
-      bus.feed(f); test_millis++;
+      bus.feed(f);
       while (bus.available()) hp.process();
       hp.poll_write(); ++replayed;
+      const auto status = hp.operating_170();
+      if (hp.events_fresh()) ++journal_reads;
+      if (status.alarm_stop) {
+        assert(status.alarm_stop_known && hp.events_fresh() && status.activity == CZCMP_STOPPED);
+        assert(hp.events_170().newest()->raised() && !status.defrost);
+        ++alarm_stops;
+      }
+      if (status.heater_only) {
+        assert(status.heater_only_known && status.activity == CZCMP_STOPPED);
+        ++heater_only;
+      }
+      if (status.defrost) ++defrost;
     }
     assert(bus.writes == 0);
+    std::cout << "Capture " << file << ", samples after each datagram: fresh journal=" << journal_reads
+              << ", suspected stop=" << alarm_stops << ", heater only=" << heater_only
+              << ", defrost=" << defrost << ", records=" << hp.events_170().count() << "\n";
   }
   std::cout << "Write tests passed; replayed " << replayed << " captured frames\n";
 }

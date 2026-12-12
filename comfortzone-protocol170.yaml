@@ -27,8 +27,136 @@ sensor:
     acknowledged_alarm_mask:
       name: "Acknowledged alarm mask"
       entity_category: diagnostic
+    flow_before_room_correction:
+      name: "Flow before room correction"
+      entity_category: diagnostic
+      filters:
+        - timeout: 90s
+    flow_room_correction:
+      name: "Flow room correction"
+      entity_category: diagnostic
+      filters:
+        - timeout: 90s
+    hot_water_runtime_remaining:
+      name: "Hot water runtime remaining"
+      entity_category: diagnostic
+      filters:
+        - timeout: 90s
+    hot_water_pause_remaining:
+      name: "Hot water pause remaining"
+      entity_category: diagnostic
+      filters:
+        - timeout: 90s
+    condensing_temperature:
+      name: "Condensing temperature"
+      entity_category: diagnostic
+      filters:
+        - timeout: 90s
+    condensing_pressure:
+      name: "Estimated condensing pressure"
+      entity_category: diagnostic
+      filters:
+        - timeout: 90s
+    evaporator_pressure:
+      name: "Estimated evaporator pressure"
+      entity_category: diagnostic
+      filters:
+        - timeout: 90s
+    pressure_ratio:
+      name: "Pressure ratio"
+      entity_category: diagnostic
+      filters:
+        - timeout: 90s
+    heating_frequency_request:
+      name: "Heating frequency request"
+      entity_category: diagnostic
+      filters:
+        - timeout: 90s
+      disabled_by_default: true
+    hot_water_frequency_request:
+      name: "Hot water frequency request"
+      entity_category: diagnostic
+      filters:
+        - timeout: 90s
+      disabled_by_default: true
+    compressor_frequency_request:
+      name: "Compressor frequency request"
+      entity_category: diagnostic
+      filters:
+        - timeout: 90s
+      disabled_by_default: true
+    compressor_off_timer:
+      name: "Compressor stop countdown"
+      entity_category: diagnostic
+      filters:
+        - timeout: 90s
+    compressor_start_timer:
+      name: "Compressor start interval countdown"
+      entity_category: diagnostic
+      filters:
+        - timeout: 90s
+    compressor_run_timer:
+      name: "Compressor run timer"
+      entity_category: diagnostic
+      filters:
+        - timeout: 90s
+      disabled_by_default: true
+    cw_heater_allowed:
+      name: "CW heater allowed offset (candidate)"
+      entity_category: diagnostic
+      filters:
+        - timeout: 90s
+    circulation_pump_setting:
+      name: "Circulation pump setting (candidate)"
+      entity_category: diagnostic
+      filters:
+        - timeout: 90s
+    hot_water_hysteresis:
+      name: "Hot water hysteresis"
+      entity_category: diagnostic
+      filters:
+        - timeout: 90s
+    fan_low_adjustment:
+      name: "Low fan adjustment"
+      entity_category: diagnostic
+      filters:
+        - timeout: 90s
+      disabled_by_default: true
+    fan_boost_adjustment:
+      name: "High fan adjustment"
+      entity_category: diagnostic
+      filters:
+        - timeout: 90s
+      disabled_by_default: true
+    heating_compressor_min_frequency:
+      name: "Heating minimum compressor frequency"
+      entity_category: diagnostic
+      filters:
+        - timeout: 90s
+      disabled_by_default: true
+    heating_compressor_max_frequency:
+      name: "Heating maximum compressor frequency"
+      entity_category: diagnostic
+      filters:
+        - timeout: 90s
+      disabled_by_default: true
 text_sensor:
   - platform: comfortzone
+    heater_stages:
+      name: "Electric heater stage mask"
+      entity_category: diagnostic
+    last_alarm:
+      name: "Last pump alarm"
+      entity_category: diagnostic
+    last_alarm_code:
+      name: "Last pump alarm code"
+      entity_category: diagnostic
+    last_alarm_time:
+      name: "Last pump alarm time"
+      entity_category: diagnostic
+    last_pump_event:
+      name: "Last pump event"
+      entity_category: diagnostic
     raw_status:
       name: "Pump raw status"
       entity_category: diagnostic
@@ -48,6 +176,33 @@ select:
     icon: mdi:water-thermometer
 binary_sensor:
   - platform: comfortzone
+    suspected_alarm_stop:
+      name: "Suspected compressor alarm stop"
+      entity_category: diagnostic
+    electric_heater_only:
+      name: "Electric heater only"
+    alarm_log_fresh:
+      name: "Pump event log fresh"
+      entity_category: diagnostic
+    heating_demand:
+      name: "Space heating demand"
+      entity_category: diagnostic
+    water_demand:
+      name: "Hot water demand"
+      entity_category: diagnostic
+    water_compressor_request:
+      name: "Hot water compressor request"
+      entity_category: diagnostic
+    cold_weather:
+      name: "Pump cold weather flag"
+      entity_category: diagnostic
+    day_period:
+      name: "Pump day period"
+      entity_category: diagnostic
+      disabled_by_default: true
+    scheduled_start:
+      name: "Scheduled hot water boost start"
+      entity_category: diagnostic
     fireplace_mode:
       name: "Fireplace mode active"
 number:

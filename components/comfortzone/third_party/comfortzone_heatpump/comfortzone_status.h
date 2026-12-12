@@ -1,6 +1,7 @@
 #ifndef _COMFORTZONE_STATUS_H
 #define _COMFORTZONE_STATUS_H
 
+#include "comfortzone_config.h"
 #include "platform_specific.h"
 
 // alarm bitmask bits (pending / acknowledged masks, acknowledge_alarm())
@@ -75,6 +76,29 @@ typedef struct
 	Subscribable<int16_t> normal_fan_speed;
 	Subscribable<int16_t> hot_water_compressor_min_frequency;
 	Subscribable<int16_t> hot_water_compressor_max_frequency;
+#if HP_PROTOCOL == HP_PROTOCOL_1_7
+	Subscribable<int16_t> cw_heater_allowed;  // K * 10
+	Subscribable<int16_t> circulation_pump_setting;  // % * 10
+	Subscribable<int16_t> hot_water_hysteresis;  // K * 10
+	Subscribable<int16_t> fan_low_adjustment;  // % * 10
+	Subscribable<int16_t> fan_boost_adjustment;  // % * 10
+	Subscribable<int16_t> heating_compressor_min_frequency;  // Hz * 10
+	Subscribable<int16_t> heating_compressor_max_frequency;  // Hz * 10
+	Subscribable<int16_t> flow_room_correction;       // K * 10
+	Subscribable<int16_t> flow_before_room_correction; // °C * 10
+	Subscribable<int16_t> hot_water_runtime_remaining; // seconds
+	Subscribable<int16_t> hot_water_pause_remaining;   // seconds
+	Subscribable<int16_t> condensing_temperature;      // °C * 10
+	Subscribable<int16_t> condensing_pressure;         // bar * 10
+	Subscribable<int16_t> evaporator_pressure;         // bar * 10
+	Subscribable<int16_t> pressure_ratio;              // ratio * 10
+	Subscribable<int16_t> heating_frequency_request;   // Hz * 10
+	Subscribable<int16_t> hot_water_frequency_request; // Hz * 10
+	Subscribable<int16_t> compressor_frequency_request; // Hz * 10
+	Subscribable<int16_t> compressor_off_timer;        // seconds, resets on stop
+	Subscribable<int16_t> compressor_start_timer;      // seconds, resets on start
+	Subscribable<int16_t> compressor_run_timer;        // seconds, observed 3000 down to 0
+#endif
 	Subscribable<uint16_t> pending_alarm_mask;
 	Subscribable<uint16_t> acknowledged_alarm_mask;
 
@@ -92,7 +116,7 @@ typedef struct
 	Subscribable<bool> additional_power_enabled;				// true = resistor is enabled, false = resistor is disabled (proto: 1.60, 1.80, 2.21)
 
 	Subscribable<COMFORTZONE_MODE> mode;						// (proto: 1.60, 1.80)
-	Subscribable<bool> defrost_enabled;							// true = defrost in progress, false = no defrost in progress (proto: 1.60, 1.80)
+	Subscribable<bool> defrost_enabled;							// 1.60/1.80. Use operating_170().defrost for 1.70.
 
 	Subscribable<int16_t> sensors_te0_outdoor_temp;			// °C, * 10 (proto: 1.60, 1.80)
 	Subscribable<int16_t> sensors_te1_flow_water;			// °C, * 10 (proto: 1.60, 1.80)
@@ -104,8 +128,8 @@ typedef struct
 	Subscribable<int16_t> sensors_te7_exhaust_air;			// °C, * 10 (proto: 1.60, 1.80)
 	Subscribable<int16_t> sensors_te24_hot_water_temp;		// °C, * 10 (proto: 1.60, 1.80)
 
-	Subscribable<int16_t> expansion_valve_calculated_setting; // K, * 10 (proto: 1.60, 1.80)
-	Subscribable<int16_t> expansion_valve_temperature_difference; // K, * 10 (proto: 1.60, 1.80)
+	Subscribable<int16_t> expansion_valve_calculated_setting; // K, * 10 (proto: 1.60, 1.70, 1.80)
+	Subscribable<int16_t> expansion_valve_temperature_difference; // K, * 10 (proto: 1.60, 1.70, 1.80)
 
 	Subscribable<int16_t> heatpump_current_compressor_frequency;	// Hz, * 10 (proto: 1.60, 1.80, 2.21)
 
@@ -150,10 +174,10 @@ typedef struct
 	Subscribable<byte> led_luminosity_setting;				// 0 = off -> 6 = highest level (proto: 1.60, 1.80)
 
 	// current heatpump calculated setting
-	Subscribable<uint16_t> fan_speed_duty;						// %, * 10 (proto: 1.60, 1.80)
-	Subscribable<int16_t> hot_water_calculated_setting;	// °C, * 10 (heatpump selected). can be hot_water_setting (no extra hot water) or a different value (proto: 1.60, 1.80)
+	Subscribable<uint16_t> fan_speed_duty;						// %, * 10 (proto: 1.60, 1.70, 1.80)
+	Subscribable<int16_t> hot_water_calculated_setting;	// °C, * 10 (heatpump selected). can be hot_water_setting (no extra hot water) or a different value (proto: 1.60, 1.70, 1.80)
 
-	Subscribable<int16_t> calculated_flow_set;				// °C, * 10 (heatpump selected) (proto: 1.80)
+	Subscribable<int16_t> calculated_flow_set;				// °C, * 10 (heatpump selected) (proto: 1.70, 1.80)
 } COMFORTZONE_STATUS;
 
 #endif

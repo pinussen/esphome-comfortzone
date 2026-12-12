@@ -33,6 +33,11 @@ with tempfile.TemporaryDirectory(prefix="comfortzone-tests-") as tmp:
     (Path(tmp) / "register_fixture.h").write_text(
         "static const byte registers[][9] = {" + ",".join("{"+r+"}" for r in registers) + "};")
     if args.protocol == 170:
+        captured = json.loads((ROOT / "tests/v170_capture_fixtures.json").read_text())["frames"]
+        rows = ["{" + ",".join(map(str, bytes.fromhex(captured[key]))) + "}"
+                for key in ("03150d", "03c70d", "03790e")]
+        (Path(tmp) / "journal_fixture.h").write_text(
+            "static const std::vector<byte> journal_frames[] = {" + ",".join(rows) + "};")
         cases = json.loads((ROOT / "tests/v170_frequency_fixtures.json").read_text())["frames"]
         rows = ["{" + str(c["actual_frequency_raw"]) + ",{ " +
                 ",".join(str(b) for b in bytes.fromhex(c["raw"])) + "}}" for c in cases]
@@ -70,10 +75,13 @@ with tempfile.TemporaryDirectory(prefix="comfortzone-tests-") as tmp:
         *map(str, sorted(lib.glob("*.cpp"))),
         str(args.fastcrc / "src/FastCRCsw.cpp"), "-o", str(binary)
     ], check=True, timeout=300)
-    frames = Path(tmp) / "frames.bin"
-    with frames.open("wb") as output:
-        for pcap in args.pcaps:
-            for _, payload in packets(pcap):
-                output.write(struct.pack("<H", len(payload)))
+    captures = []
+    for i, pcap in enumerate(args.pcaps):
+        frames = Path(tmp) / f"frames-{i}.bin"
+        captures.append(str(frames))
+        with frames.open("wb") as output:
+            for timestamp, payload in packets(pcap):
+                # Preserve actual inter-frame gaps, including stale reads.
+                output.write(struct.pack("<IH", round(timestamp * 1000) & 0xffffffff, len(payload)))
                 output.write(payload)
-    subprocess.run([str(binary), str(frames)], check=True, timeout=30)
+    subprocess.run([str(binary), *captures], check=True, timeout=300 if captures else 30)

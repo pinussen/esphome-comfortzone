@@ -96,6 +96,27 @@ class EspHomeRS485Interface;
     void set_hot_water_compressor_max_frequency_sensor(sensor::Sensor *value) { hot_water_compressor_max_frequency_ = value; }
     void set_pending_alarm_mask_sensor(sensor::Sensor *value) { pending_alarm_mask_ = value; }
     void set_acknowledged_alarm_mask_sensor(sensor::Sensor *value) { acknowledged_alarm_mask_ = value; }
+    void set_flow_before_room_correction_sensor(sensor::Sensor *value) { flow_before_room_correction_ = value; }
+    void set_flow_room_correction_sensor(sensor::Sensor *value) { flow_room_correction_ = value; }
+    void set_hot_water_runtime_remaining_sensor(sensor::Sensor *value) { hot_water_runtime_remaining_ = value; }
+    void set_hot_water_pause_remaining_sensor(sensor::Sensor *value) { hot_water_pause_remaining_ = value; }
+    void set_condensing_temperature_sensor(sensor::Sensor *value) { condensing_temperature_ = value; }
+    void set_condensing_pressure_sensor(sensor::Sensor *value) { condensing_pressure_ = value; }
+    void set_evaporator_pressure_sensor(sensor::Sensor *value) { evaporator_pressure_ = value; }
+    void set_pressure_ratio_sensor(sensor::Sensor *value) { pressure_ratio_ = value; }
+    void set_heating_frequency_request_sensor(sensor::Sensor *value) { heating_frequency_request_ = value; }
+    void set_hot_water_frequency_request_sensor(sensor::Sensor *value) { hot_water_frequency_request_ = value; }
+    void set_compressor_frequency_request_sensor(sensor::Sensor *value) { compressor_frequency_request_ = value; }
+    void set_compressor_off_timer_sensor(sensor::Sensor *value) { compressor_off_timer_ = value; }
+    void set_compressor_start_timer_sensor(sensor::Sensor *value) { compressor_start_timer_ = value; }
+    void set_compressor_run_timer_sensor(sensor::Sensor *value) { compressor_run_timer_ = value; }
+    void set_cw_heater_allowed_sensor(sensor::Sensor *value) { cw_heater_allowed_ = value; }
+    void set_circulation_pump_setting_sensor(sensor::Sensor *value) { circulation_pump_setting_ = value; }
+    void set_hot_water_hysteresis_sensor(sensor::Sensor *value) { hot_water_hysteresis_ = value; }
+    void set_fan_low_adjustment_sensor(sensor::Sensor *value) { fan_low_adjustment_ = value; }
+    void set_fan_boost_adjustment_sensor(sensor::Sensor *value) { fan_boost_adjustment_ = value; }
+    void set_heating_compressor_min_frequency_sensor(sensor::Sensor *value) { heating_compressor_min_frequency_ = value; }
+    void set_heating_compressor_max_frequency_sensor(sensor::Sensor *value) { heating_compressor_max_frequency_ = value; }
     void set_fan_time_to_filter_change_sensor(sensor::Sensor *fan_time_to_filter_change);
     void set_te0_outdoor_temp_sensor(sensor::Sensor *sensors_te0_outdoor_temp);
     void set_te1_flow_water_sensor(sensor::Sensor *sensors_te1_flow_water);
@@ -137,11 +158,25 @@ class EspHomeRS485Interface;
     void set_additional_power_enabled_sensor(binary_sensor::BinarySensor *additional_power_enabled);
     void set_defrost_enabled_sensor(binary_sensor::BinarySensor *defrost_enabled);
     void set_fireplace_mode_sensor(binary_sensor::BinarySensor *sensor) { fireplace_mode_ = sensor; }
+    void set_suspected_alarm_stop_sensor(binary_sensor::BinarySensor *value) { suspected_alarm_stop_ = value; }
+    void set_electric_heater_only_sensor(binary_sensor::BinarySensor *value) { electric_heater_only_ = value; }
+    void set_alarm_log_fresh_sensor(binary_sensor::BinarySensor *value) { alarm_log_fresh_ = value; }
+    void set_heating_demand_sensor(binary_sensor::BinarySensor *value) { heating_demand_ = value; }
+    void set_water_demand_sensor(binary_sensor::BinarySensor *value) { water_demand_ = value; }
+    void set_water_compressor_request_sensor(binary_sensor::BinarySensor *value) { water_compressor_request_ = value; }
+    void set_cold_weather_sensor(binary_sensor::BinarySensor *value) { cold_weather_ = value; }
+    void set_day_period_sensor(binary_sensor::BinarySensor *value) { day_period_ = value; }
+    void set_scheduled_start_sensor(binary_sensor::BinarySensor *value) { scheduled_start_ = value; }
     void set_extra_hot_water_setting_sensor(binary_sensor::BinarySensor *extra_hot_water_setting);
 #endif
 
 #ifdef USE_TEXT_SENSOR
     void set_raw_status_sensor(text_sensor::TextSensor *value) { raw_status_ = value; }
+    void set_last_alarm_sensor(text_sensor::TextSensor *value) { last_alarm_ = value; }
+    void set_last_alarm_code_sensor(text_sensor::TextSensor *value) { last_alarm_code_ = value; }
+    void set_last_alarm_time_sensor(text_sensor::TextSensor *value) { last_alarm_time_ = value; }
+    void set_last_pump_event_sensor(text_sensor::TextSensor *value) { last_pump_event_ = value; }
+    void set_heater_stages_sensor(text_sensor::TextSensor *value) { heater_stages_ = value; }
     void set_pump_datetime_sensor(text_sensor::TextSensor *value) { pump_datetime_ = value; }
     void set_last_write_result_sensor(text_sensor::TextSensor *value) { last_write_result_ = value; }
     void set_compressor_activity_sensor(text_sensor::TextSensor *compressor_activity);
@@ -240,6 +275,27 @@ class EspHomeRS485Interface;
     sensor::Sensor *hot_water_compressor_max_frequency_{nullptr};
     sensor::Sensor *pending_alarm_mask_{nullptr};
     sensor::Sensor *acknowledged_alarm_mask_{nullptr};
+    sensor::Sensor *flow_before_room_correction_{nullptr};
+    sensor::Sensor *flow_room_correction_{nullptr};
+    sensor::Sensor *hot_water_runtime_remaining_{nullptr};
+    sensor::Sensor *hot_water_pause_remaining_{nullptr};
+    sensor::Sensor *condensing_temperature_{nullptr};
+    sensor::Sensor *condensing_pressure_{nullptr};
+    sensor::Sensor *evaporator_pressure_{nullptr};
+    sensor::Sensor *pressure_ratio_{nullptr};
+    sensor::Sensor *heating_frequency_request_{nullptr};
+    sensor::Sensor *hot_water_frequency_request_{nullptr};
+    sensor::Sensor *compressor_frequency_request_{nullptr};
+    sensor::Sensor *compressor_off_timer_{nullptr};
+    sensor::Sensor *compressor_start_timer_{nullptr};
+    sensor::Sensor *compressor_run_timer_{nullptr};
+    sensor::Sensor *cw_heater_allowed_{nullptr};
+    sensor::Sensor *circulation_pump_setting_{nullptr};
+    sensor::Sensor *hot_water_hysteresis_{nullptr};
+    sensor::Sensor *fan_low_adjustment_{nullptr};
+    sensor::Sensor *fan_boost_adjustment_{nullptr};
+    sensor::Sensor *heating_compressor_min_frequency_{nullptr};
+    sensor::Sensor *heating_compressor_max_frequency_{nullptr};
     sensor::Sensor *fan_time_to_filter_change_{nullptr};   // days (proto: 1.60, 1.80)
     sensor::Sensor *sensors_te0_outdoor_temp_{nullptr};    // °C, * 10 (proto: 1.60, 1.80)
     sensor::Sensor *sensors_te1_flow_water_{nullptr};      // °C, * 10 (proto: 1.60, 1.80)
@@ -293,13 +349,27 @@ class EspHomeRS485Interface;
 
     binary_sensor::BinarySensor *additional_power_enabled_{nullptr}; // true = resistor is enabled, false = resistor is disabled (proto: 1.60, 1.80)
 
-    binary_sensor::BinarySensor *defrost_enabled_{nullptr};         // true = defrost in progress, false = no defrost in progress (proto: 1.60, 1.80)
+    binary_sensor::BinarySensor *defrost_enabled_{nullptr};
+    binary_sensor::BinarySensor *suspected_alarm_stop_{nullptr};
+    binary_sensor::BinarySensor *electric_heater_only_{nullptr};
+    binary_sensor::BinarySensor *alarm_log_fresh_{nullptr};
+    binary_sensor::BinarySensor *heating_demand_{nullptr};
+    binary_sensor::BinarySensor *water_demand_{nullptr};
+    binary_sensor::BinarySensor *water_compressor_request_{nullptr};
+    binary_sensor::BinarySensor *cold_weather_{nullptr};
+    binary_sensor::BinarySensor *day_period_{nullptr};
+    binary_sensor::BinarySensor *scheduled_start_{nullptr};
     binary_sensor::BinarySensor *fireplace_mode_{nullptr};
     binary_sensor::BinarySensor *extra_hot_water_setting_{nullptr}; // true = on, false = off
 #endif
 
 #ifdef USE_TEXT_SENSOR
     text_sensor::TextSensor *raw_status_{nullptr};
+    text_sensor::TextSensor *last_alarm_{nullptr};
+    text_sensor::TextSensor *last_alarm_code_{nullptr};
+    text_sensor::TextSensor *last_alarm_time_{nullptr};
+    text_sensor::TextSensor *last_pump_event_{nullptr};
+    text_sensor::TextSensor *heater_stages_{nullptr};
     text_sensor::TextSensor *pump_datetime_{nullptr};
     text_sensor::TextSensor *last_write_result_{nullptr};
     int last_clock_second_{-1};

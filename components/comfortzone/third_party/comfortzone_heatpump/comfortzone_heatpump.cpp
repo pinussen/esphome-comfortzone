@@ -21,7 +21,14 @@ uint32_t comfortzone_heatpump::clock_read_age() const {
 	return static_cast<uint32_t>(millis()) - clock_read_time_;
 }
 ComfortzoneOperating170::Result comfortzone_heatpump::operating_170() const {
-	return operating_170_.result(static_cast<uint32_t>(millis()));
+	return operating_170(static_cast<uint32_t>(millis()));
+}
+ComfortzoneOperating170::Result comfortzone_heatpump::operating_170(uint32_t now) const {
+	const auto *event = events_170_.newest();
+	int alarm_code = -1;
+	if (event && events_170_.fresh(now))
+		alarm_code = event->raised() ? event->code : 0;
+	return operating_170_.result(now, alarm_code);
 }
 #endif
 
@@ -1390,6 +1397,12 @@ void comfortzone_heatpump::enable_debug_mode(bool debug_flag)
 
 void comfortzone_heatpump::set_heatpump_addr(byte new_heatpump_addr[4])
 {
+#if HP_PROTOCOL == HP_PROTOCOL_1_7
+	if (memcmp(heatpump_addr, new_heatpump_addr, 4) != 0) {
+		events_170_ = {};
+		operating_170_ = {};
+	}
+#endif
 	heatpump_addr[0] = new_heatpump_addr[0];
 	heatpump_addr[1] = new_heatpump_addr[1];
 	heatpump_addr[2] = new_heatpump_addr[2];

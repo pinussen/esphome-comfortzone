@@ -50,6 +50,21 @@ CONFIG_SCHEMA = cv.Schema(
             device_class=DEVICE_CLASS_RUNNING,
         ),
         cv.Optional("fireplace_mode"): binary_sensor.binary_sensor_schema(icon="mdi:fireplace"),
+        cv.Optional("heating_demand"): binary_sensor.binary_sensor_schema(icon="mdi:radiator"),
+        cv.Optional("water_demand"): binary_sensor.binary_sensor_schema(icon="mdi:water-thermometer"),
+        cv.Optional("water_compressor_request"): binary_sensor.binary_sensor_schema(icon="mdi:water-boiler"),
+        cv.Optional("cold_weather"): binary_sensor.binary_sensor_schema(icon="mdi:snowflake-thermometer"),
+        cv.Optional("day_period"): binary_sensor.binary_sensor_schema(icon="mdi:weather-sunny"),
+        cv.Optional("scheduled_start"): binary_sensor.binary_sensor_schema(icon="mdi:calendar-clock"),
+        cv.Optional("suspected_alarm_stop"): binary_sensor.binary_sensor_schema(
+            icon="mdi:alert-circle-outline", device_class="problem",
+        ),
+        cv.Optional("electric_heater_only"): binary_sensor.binary_sensor_schema(
+            icon="mdi:heating-coil", device_class="running",
+        ),
+        cv.Optional("alarm_log_fresh"): binary_sensor.binary_sensor_schema(
+            icon="mdi:clipboard-clock-outline", device_class="connectivity",
+        ),
         cv.Optional(CONF_EXTRA_HOT_WATER_SETTING): binary_sensor.binary_sensor_schema(
             icon=ICON_HEATING_COIL,
             device_class=DEVICE_CLASS_POWER,
@@ -57,6 +72,15 @@ CONFIG_SCHEMA = cv.Schema(
     }
 )
 BINARY_SENSORS_INIT = {
+    "heating_demand": "set_heating_demand_sensor",
+    "water_demand": "set_water_demand_sensor",
+    "water_compressor_request": "set_water_compressor_request_sensor",
+    "cold_weather": "set_cold_weather_sensor",
+    "day_period": "set_day_period_sensor",
+    "scheduled_start": "set_scheduled_start_sensor",
+    "suspected_alarm_stop": "set_suspected_alarm_stop_sensor",
+    "electric_heater_only": "set_electric_heater_only_sensor",
+    "alarm_log_fresh": "set_alarm_log_fresh_sensor",
     "fireplace_mode": "set_fireplace_mode_sensor",
     CONF_FILTER_ALARM: "set_filter_alarm_sensor",
     CONF_HOT_WATER_PRODUCTION: "set_hot_water_production_sensor",

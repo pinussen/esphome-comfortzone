@@ -83,8 +83,9 @@ def render(schema, status):
         bounds = str(f['raw_bounds']) if 'raw_bounds' in f else 'type range'
         doc.append(f'| {f["bank"]:02x}:{f["address"]} | {f["id"]} | {f["type"]} | {f["divisor"]} | {f["unit"]} | {bounds} | {f["evidence"]["level"]} |')
     header += ['};', '}  // namespace cz_registers', '']
-    doc += ['', 'Clock/calendar and derived flags are handled separately. No fragments are',
-            'combined between replies. See the schema for evidence notes and sentinel values.', '']
+    doc += ['', 'Each scalar must fit in one reply. The clock, derived values and bank 03',
+            'event journal have separate decoders. See the schema for evidence notes',
+            'and sentinel values.', '']
     return {'comfortzone_registers_v170.h': '\n'.join(header), 'REGISTERS-170.md': '\n'.join(doc)}
 
 

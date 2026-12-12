@@ -1,6 +1,7 @@
 import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome.components import sensor
+from esphome import const as esp_const
 from esphome.const import (
     DEVICE_CLASS_DURATION,
     STATE_CLASS_TOTAL,
@@ -64,6 +65,8 @@ from .const import (
 
 CODEOWNERS = ["@vinnyspb"]
 DEPENDENCIES = ["comfortzone"]
+# A difference in K must never be converted as an absolute temperature.
+TEMPERATURE_DELTA = getattr(esp_const, "DEVICE_CLASS_TEMPERATURE_DELTA", cv.UNDEFINED)
 
 CONFIG_SCHEMA = cv.Schema(
     {
@@ -225,6 +228,7 @@ CONFIG_SCHEMA = cv.Schema(
             state_class=STATE_CLASS_MEASUREMENT,
         ),
         cv.Optional(CONF_FAN_SPEED_DUTY): sensor.sensor_schema(
+            accuracy_decimals=1,
             unit_of_measurement=UNIT_PERCENT,
             icon=ICON_FAN,
             state_class=STATE_CLASS_MEASUREMENT,
@@ -240,14 +244,14 @@ CONFIG_SCHEMA = cv.Schema(
             unit_of_measurement=UNIT_KELVIN,
             icon=ICON_THERMOMETER,
             accuracy_decimals=1,
-            device_class=DEVICE_CLASS_TEMPERATURE,
+            device_class=TEMPERATURE_DELTA,
             state_class=STATE_CLASS_MEASUREMENT,
         ),
         cv.Optional(CONF_EXPANSION_VALVE_TEMPERATURE_DIFFERENCE): sensor.sensor_schema(
             unit_of_measurement=UNIT_KELVIN,
             icon=ICON_THERMOMETER,
             accuracy_decimals=1,
-            device_class=DEVICE_CLASS_TEMPERATURE,
+            device_class=TEMPERATURE_DELTA,
             state_class=STATE_CLASS_MEASUREMENT,
         ),
         cv.Optional(CONF_HEATING_COP): sensor.sensor_schema(
@@ -276,7 +280,31 @@ CONFIG_SCHEMA = cv.Schema(
         ),
     }
 )
+DIAGNOSTICS_170 = {
+    'flow_before_room_correction': ('°C', 1, 'temperature'),
+    'flow_room_correction': ('K', 1, TEMPERATURE_DELTA),
+    'hot_water_runtime_remaining': ('s', 0, 'duration'),
+    'hot_water_pause_remaining': ('s', 0, 'duration'),
+    'condensing_temperature': ('°C', 1, 'temperature'),
+    'condensing_pressure': ('bar', 1, 'pressure'),
+    'evaporator_pressure': ('bar', 1, 'pressure'),
+    'pressure_ratio': ('', 1, None),
+    'heating_frequency_request': ('Hz', 1, 'frequency'),
+    'hot_water_frequency_request': ('Hz', 1, 'frequency'),
+    'compressor_frequency_request': ('Hz', 1, 'frequency'),
+    'compressor_off_timer': ('s', 0, 'duration'),
+    'compressor_start_timer': ('s', 0, 'duration'),
+    'compressor_run_timer': ('s', 0, 'duration'),
+    'cw_heater_allowed': ('K', 1, TEMPERATURE_DELTA),
+    'circulation_pump_setting': ('%', 1, None),
+    'hot_water_hysteresis': ('K', 1, TEMPERATURE_DELTA),
+    'fan_low_adjustment': ('%', 1, None),
+    'fan_boost_adjustment': ('%', 1, None),
+    'heating_compressor_min_frequency': ('Hz', 1, 'frequency'),
+    'heating_compressor_max_frequency': ('Hz', 1, 'frequency'),
+}
 EXTRA_SENSORS = {
+    **DIAGNOSTICS_170,
     'sensors_te10_temp': ('°C', 1, 'temperature'),
     'heating_curve': ('', 0, None),
     'hot_water_max_runtime': ('min', 0, 'duration'),
@@ -292,6 +320,7 @@ EXTRA_SENSORS = {
 CONFIG_SCHEMA = CONFIG_SCHEMA.extend({
     cv.Optional(key): sensor.sensor_schema(**dict(
         unit_of_measurement=unit, accuracy_decimals=decimals,
+        **({"state_class": STATE_CLASS_MEASUREMENT} if key in DIAGNOSTICS_170 else {}),
         **({"device_class": device_class} if device_class else {}),
     )) for key, (unit, decimals, device_class) in EXTRA_SENSORS.items()
 })

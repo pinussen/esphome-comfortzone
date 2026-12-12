@@ -1,5 +1,6 @@
 """Capture-backed checks for offline reconstruction, without live equipment."""
 import json
+import struct
 from pathlib import Path
 import sys
 import unittest
@@ -49,6 +50,22 @@ class DecodeTest(unittest.TestCase):
         self.assertEqual(sample(5, 0x2f, b'\x04'), {})
         self.assertEqual(sample(1, 0x32, b'\x85\xff', prefix=9), {})
         self.assertEqual(sample(1, 0xffff, b'\x00\x00'), {})
+        self.assertEqual(sample(1, 0x1f3, struct.pack('<h4xh', 434, 86)),
+                         {'target_flow_c': 43.4, 'flow_room_correction_k': 8.6,
+                          'flow_before_room_correction_c': 34.8})
+        self.assertEqual(sample(1, 0x1f3, struct.pack('<h4xh', 347, -4))
+                         ['flow_before_room_correction_c'], 35.1)
+        self.assertNotIn('flow_before_room_correction_c', sample(1, 0x1f9, b'\x04\x00'))
+        self.assertNotIn('flow_before_room_correction_c', sample(1, 0x1f3, struct.pack('<h4xh', 347, -990)))
+        self.assertEqual(sample(1, 0x2b4, struct.pack('<h2xhh', 700, 1800, 1200)),
+                         {'hot_water_target_c': 70, 'hot_water_runtime_remaining_s': 1800,
+                          'hot_water_pause_remaining_s': 1200})
+        heater = bytearray(0x323 - 0x2e9)
+        struct.pack_into('<H2xH', heater, 0x315 - 0x2e9, 3500, 3500)
+        self.assertTrue(sample(1, 0x2e9, heater)['electric_heater_only'])
+        self.assertNotIn('electric_heater_only', sample(1, 0x2e9, heater[:-1]))
+        heater[0] = 100
+        self.assertNotIn('electric_heater_only', sample(1, 0x2e9, heater))
 
     def test_frequency_through_hot_water_and_stop(self):
         cases = json.loads(Path(__file__).with_name('v170_frequency_fixtures.json').read_text())['frames']
@@ -60,6 +77,13 @@ class DecodeTest(unittest.TestCase):
             self.assertEqual(values['compressor_output_w'], case['output_w'])
         self.assertEqual(cases[-1]['actual_frequency_raw'], 0)
         self.assertNotEqual(cases[-1]['legacy_frequency_raw'], 0)
+        first = decode_fields(Frame(0, bytes.fromhex(cases[0]['raw'])))
+        self.assertEqual(first['fan_duty_percent'], 60.9)
+        self.assertEqual(first['condensing_pressure_bar'], 23.5)
+        self.assertEqual(first['evaporator_pressure_bar'], 7.2)
+        self.assertEqual(first['pressure_ratio'], 3.2)
+        self.assertEqual(first['expansion_delta_k'], 25.3)
+        self.assertFalse(first['electric_heater_only'])
 
     def test_panel_confirmed_heating_samples(self):
         samples = json.loads(Path(__file__).with_name('v170_panel_heating_fixtures.json').read_text())
@@ -138,6 +162,12 @@ class DecodeTest(unittest.TestCase):
         self.assertEqual(len(result['records']), 30)
         self.assertTrue(all(r['datetime'] is not None for r in result['records']))
         self.assertEqual(result['header_raw'], 26)
+        self.assertEqual(result['newest_first_slots'][:2], [25, 24])
+        self.assertEqual(result['newest_first_slots'][-1], 26)
+        self.assertEqual(result['latest_event']['state_raw'], 0)
+        self.assertEqual(result['last_alarm']['alarm'], 'High gas pressure')
+        self.assertEqual(result['last_alarm']['slot'], 22)
+        self.assertEqual(result['records'][19]['alarm'], 'Unknown (0x12)')
         self.assertEqual(result['records'][12]['datetime'], '2026-06-19T22:25:31')
         self.assertEqual(result['records'][25]['datetime'], '2026-10-16T07:50:45')
         self.assertIsNone(event_snapshot(latest, frame('03790e', 120)))
@@ -146,6 +176,39 @@ class DecodeTest(unittest.TestCase):
         # Another pump's blocks cannot complete this pump's history.
         latest['different',3,0xd15] = parts[0]
         self.assertIsNone(event_snapshot(latest, parts[-1]))
+
+    def test_journal_integrity_and_wrap(self):
+        def snapshot(cursor=0, kind=1, code=2, long_tail=False, gap=1,
+                     corrupt=False, other=False, month=2, day=29, year=24):
+            parts = [frame(r, 100+i*gap) for i,r in enumerate(('03150d','03c70d','03790e'))]
+            head = bytearray(parts[0].raw)
+            head[21] = cursor
+            head[-1] = crc8(head[:-1])
+            parts[0] = Frame(parts[0].time, bytes(head))
+            tail = bytearray(parts[2].raw[:-1])
+            if long_tail:
+                tail.extend(bytes([0xab])*112)
+            tail[10] = len(tail) + 1
+            if other:
+                tail[0] ^= 1
+                tail[4] = crc8(tail[:4])
+                tail[5] = crc8(bytes(255-x for x in tail[:4]))
+            pos = 21 + 1 + 29*14 - 356
+            tail[pos:pos+8] = bytes([day, month, year, 15, 1, 23, kind, code])
+            tail.append(crc8(tail) ^ corrupt)
+            parts[2] = Frame(parts[2].time, bytes(tail))
+            return event_snapshot({(p.device, p.bank, p.address): p for p in parts}, parts[-1])
+
+        # A clock change put an older timestamp into the newest slot.
+        result = snapshot(long_tail=True)
+        self.assertEqual(result['latest_event']['slot'], 29)
+        self.assertEqual(result['last_alarm']['alarm'], 'Inverter alarm')
+        self.assertEqual(result['last_alarm']['datetime'], '2024-02-29T15:01:23')
+        self.assertNotIn('alarm', snapshot(kind=2)['latest_event'])
+        for kwargs in (dict(cursor=30), dict(year=100), dict(gap=1.1), dict(gap=-1),
+                       dict(day=0), dict(corrupt=True), dict(other=True)):
+            with self.subTest(kwargs=kwargs):
+                self.assertIsNone(snapshot(**kwargs))
 
 
 if __name__ == '__main__':

@@ -398,7 +398,7 @@
       "expected_mode": "unknown",
       "expected_heating": null,
       "expected_water": null,
-      "expected_activity": "unknown"
+      "expected_activity": "stopped"
     },
     {
       "capture": "comfortzone-status-20261027/capture.pcap",

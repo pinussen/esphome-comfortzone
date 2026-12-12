@@ -1,5 +1,7 @@
 #include "comfortzone_decoder.h"
+#if HP_PROTOCOL == HP_PROTOCOL_1_7
 #include "comfortzone_registers_v170.h"
+#endif
 #include "comfortzone_tools.h"
 #include <cstring>
 
@@ -14,16 +16,7 @@ struct Range {
         decoded = true;
         return data + address - start;
     }
-
 };
-bool valid_date(const byte *p, unsigned size) {
-    if (size < 6 || p[0] > 23 || p[1] > 59 || p[2] > 59 || p[4] < 1 || p[4] > 12) return false;
-    static const byte days[] = {31,28,31,30,31,30,31,31,30,31,30,31};
-    const unsigned year = 2000 + p[5];
-    unsigned max = days[p[4]-1];
-    if (p[4] == 2 && year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) ++max;
-    return p[3] >= 1 && p[3] <= max;
-}
 }
 
 bool czdec::decode_v170_ranges(comfortzone_heatpump *hp, CZ_PACKET_HEADER *frame) {
@@ -35,7 +28,11 @@ bool czdec::decode_v170_ranges(comfortzone_heatpump *hp, CZ_PACKET_HEADER *frame
             static_cast<uint32_t>(frame->reg_num[7] | (frame->reg_num[8]<<8)),
             static_cast<uint32_t>(frame->packet_size-sizeof(CZ_PACKET_HEADER)-1)};
     if (r.start + r.size > 0x10000) return false;
+    if (frame->reg_num[6] == 3)
+        return hp->events_170_.read(r.start, r.data, r.size, frame->destination,
+                                     static_cast<uint32_t>(millis()));
     auto &s = hp->comfortzone_status;
+    bool got_flow = false, got_correction = false;
     for (const auto &field : fields_v170) {
         if (field.bank != frame->reg_num[6]) continue;
         if (const auto p = r.at(field.address, field.width)) {
@@ -47,8 +44,11 @@ bool czdec::decode_v170_ranges(comfortzone_heatpump *hp, CZ_PACKET_HEADER *frame
                 value -= int64_t{1} << (8 * field.width);
             // A recognized but invalid value still counts as a handled field.
             // Preserve sentinels/raw units for existing status subscribers.
-            if (value >= field.minimum && value <= field.maximum)
+            if (value >= field.minimum && value <= field.maximum) {
                 field.publish(s, value);
+                if (field.address == 0x1f3) got_flow = true;
+                if (field.address == 0x1f9) got_correction = true;
+            }
         }
     }
     if (frame->reg_num[6] == 0) {
@@ -61,15 +61,20 @@ bool czdec::decode_v170_ranges(comfortzone_heatpump *hp, CZ_PACKET_HEADER *frame
         const auto now = static_cast<uint32_t>(millis());
         // Panel-confirmed OFF/ON/OFF, 2026-11-14. Decode the actual flag word,
         // including short readbacks; do not infer requests from compressor state.
-        if (const auto flags = r.at(0x13, 2)) {
-            s.fireplace_mode_enabled = (get_uint16(flags) & 0x0400) != 0;
+        const auto fireplace_flags = r.at(0x13, 2);
+        if (fireplace_flags) {
+            s.fireplace_mode_enabled = (get_uint16(fireplace_flags) & 0x0400) != 0;
             hp->fireplace_read_time_ = now;
         }
         if (const auto flags = r.at(0x17, 2)) {
             s.extra_hot_water_setting = (get_uint16(flags) & 1) != 0;
             hp->extra_water_read_time_ = now;
         }
-        if (const auto status = r.at(0x17, 5)) hp->operating_170_.status(status, now);
+        if (const auto status = r.at(0x17, 5)) hp->operating_170_.status(status, now, r.at(0x13, 4));
+        if (const auto outputs = r.at(0x145, 2)) hp->operating_170_.outputs(get_uint16(outputs), now);
+        // Both must have passed the schema bounds in this exact reply.
+        if (got_flow && got_correction)
+            s.flow_before_room_correction = s.calculated_flow_set - s.flow_room_correction;
         // One contiguous snapshot must cover frequency and every power field;
         // do not combine a partial reply with previously cached scalar values.
         if (const auto power = r.at(0x2e9, 0x323-0x2e9)) {
@@ -79,7 +84,7 @@ bool czdec::decode_v170_ranges(comfortzone_heatpump *hp, CZ_PACKET_HEADER *frame
         }
         // Both the short six-byte clock and larger temperature snapshots.
         if (auto p=r.at(4,6)) {
-            if (valid_date(p,6)) {
+            if (ComfortzoneEvents170::valid_clock(p)) {
                 ++hp->clock_read_sequence_; hp->clock_read_time_ = now;
                 s.hour=p[0]; s.minute=p[1]; s.second=p[2]; s.day=p[3]; s.month=p[4]; s.year=2000+p[5];
                 if (auto weekday=r.at(10,1)) { if (*weekday>=1 && *weekday<=7) s.day_of_week=*weekday; }

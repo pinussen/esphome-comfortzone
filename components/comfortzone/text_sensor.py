@@ -37,11 +37,21 @@ CONFIG_SCHEMA = cv.Schema(
 )
 CONFIG_SCHEMA = CONFIG_SCHEMA.extend({
     cv.Optional("raw_status"): text_sensor.text_sensor_schema(icon="mdi:code-braces"),
+    cv.Optional("last_alarm"): text_sensor.text_sensor_schema(icon="mdi:alert-outline"),
+    cv.Optional("last_alarm_code"): text_sensor.text_sensor_schema(icon="mdi:code-braces"),
+    cv.Optional("last_alarm_time"): text_sensor.text_sensor_schema(icon="mdi:clock-alert-outline"),
+    cv.Optional("last_pump_event"): text_sensor.text_sensor_schema(icon="mdi:history"),
+    cv.Optional("heater_stages"): text_sensor.text_sensor_schema(icon="mdi:heating-coil"),
     cv.Optional("pump_datetime"): text_sensor.text_sensor_schema(icon="mdi:clock"),
     cv.Optional("last_write_result"): text_sensor.text_sensor_schema(icon="mdi:message-check"),
 })
 
 TEXT_SENSORS_INIT = {
+    "last_alarm": "set_last_alarm_sensor",
+    "last_alarm_code": "set_last_alarm_code_sensor",
+    "last_alarm_time": "set_last_alarm_time_sensor",
+    "last_pump_event": "set_last_pump_event_sensor",
+    "heater_stages": "set_heater_stages_sensor",
     CONF_COMPRESSOR_ACTIVITY: "set_compressor_activity_sensor",
     CONF_MODE: "set_mode_sensor",
     CONF_FAN_SPEED: "set_fan_speed_sensor",

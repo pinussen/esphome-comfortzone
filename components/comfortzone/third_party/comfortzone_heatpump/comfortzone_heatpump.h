@@ -27,6 +27,9 @@
 #include <comfortzone_config.h>
 #include <comfortzone_status.h>
 #include <comfortzone_operating_v170.h>
+#if HP_PROTOCOL == HP_PROTOCOL_1_7
+#include <comfortzone_events_v170.h>
+#endif
 #include <platform_specific.h>
 #include <rs485_interface.h>
 
@@ -143,8 +146,10 @@ class comfortzone_heatpump
 	uint32_t clock_read_time() const { return clock_read_time_; }
 	// Ages must use the decoder's timer, not a caller's different tick epoch.
 	uint32_t clock_read_age() const;
+	const ComfortzoneEvents170 &events_170() const { return events_170_; }
+	bool events_fresh() const { return events_170_.fresh(static_cast<uint32_t>(millis())); }
 	ComfortzoneOperating170::Result operating_170() const;
-	ComfortzoneOperating170::Result operating_170(uint32_t now) const { return operating_170_.result(now); }
+	ComfortzoneOperating170::Result operating_170(uint32_t now) const;
 #endif
 
 	private:
@@ -152,6 +157,7 @@ class comfortzone_heatpump
 	friend class czcraft;
 
 #if HP_PROTOCOL == HP_PROTOCOL_1_7
+	ComfortzoneEvents170 events_170_;
 	ComfortzoneOperating170 operating_170_;
     uint32_t priority_read_time_{0}, fireplace_read_time_{0}, extra_water_read_time_{0};
     bool stage_priority_170_(bool set_bits);

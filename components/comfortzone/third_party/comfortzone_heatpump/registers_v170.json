@@ -50,6 +50,46 @@
       ]
     },
     {
+      "id": "cw_heater_allowed",
+      "bank": 0,
+      "address": "0330",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "K",
+      "access": "read",
+      "binding": "cw_heater_allowed",
+      "offline_name": "cw_heater_allowed_candidate_k",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Candidate signed offset within the heating block. One panel observation matched +1.1 K. No independent setting change."
+      },
+      "raw_bounds": [
+        -200,
+        50
+      ]
+    },
+    {
+      "id": "circulation_pump_setting",
+      "bank": 0,
+      "address": "033a",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "%",
+      "access": "read",
+      "binding": "circulation_pump_setting",
+      "offline_name": "circulation_pump_setting_candidate_percent",
+      "evidence": {
+        "level": "inherited",
+        "reference": "PROTOCOL170.md",
+        "note": "Candidate at the 1.60 CW pump position relative to the aligned heating block. Static 100.0 percent, no speed feedback."
+      },
+      "raw_bounds": [
+        0,
+        1000
+      ]
+    },
+    {
       "id": "hot_water_setting",
       "bank": 0,
       "address": "0373",
@@ -67,6 +107,26 @@
       "raw_bounds": [
         0,
         1000
+      ]
+    },
+    {
+      "id": "hot_water_hysteresis",
+      "bank": 0,
+      "address": "0375",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "K",
+      "access": "read",
+      "binding": "hot_water_hysteresis",
+      "offline_name": "hot_water_hysteresis_k",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Matches the 1.60 and 2.50 layouts after the water setpoint. Repeated starts at 51.6 C with a 53.1 C setpoint."
+      },
+      "raw_bounds": [
+        0,
+        300
       ]
     },
     {
@@ -202,6 +262,46 @@
       }
     },
     {
+      "id": "fan_low_adjustment",
+      "bank": 0,
+      "address": "03fd",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "%",
+      "access": "read",
+      "binding": "fan_low_adjustment",
+      "offline_name": "fan_low_adjustment_percent",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Signed adjustment after normal fan duty as in 1.60. Observed 87.0 percent reduced by 30 percent to 60.9 percent."
+      },
+      "raw_bounds": [
+        -1000,
+        0
+      ]
+    },
+    {
+      "id": "fan_boost_adjustment",
+      "bank": 0,
+      "address": "03ff",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "%",
+      "access": "read",
+      "binding": "fan_boost_adjustment",
+      "offline_name": "fan_boost_adjustment_percent",
+      "evidence": {
+        "level": "inherited",
+        "reference": "PROTOCOL170.md",
+        "note": "Signed adjustment in 1.60 after the low fan adjustment. The high fan limit is unverified."
+      },
+      "raw_bounds": [
+        0,
+        1000
+      ]
+    },
+    {
       "id": "fan_time_to_filter_change",
       "bank": 0,
       "address": "0419",
@@ -216,6 +316,46 @@
         "reference": "PROTOCOL170.md",
         "note": "Existing protocol-170 range mapping; see PROTOCOL170.md."
       }
+    },
+    {
+      "id": "heating_compressor_min_frequency",
+      "bank": 0,
+      "address": "0421",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "Hz",
+      "access": "read",
+      "binding": "heating_compressor_min_frequency",
+      "offline_name": "heating_min_frequency_hz",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Observed minimum positive heating request 25.0 Hz matches the 1.60 settings layout relative to the filter countdown."
+      },
+      "raw_bounds": [
+        0,
+        2000
+      ]
+    },
+    {
+      "id": "heating_compressor_max_frequency",
+      "bank": 0,
+      "address": "0423",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "Hz",
+      "access": "read",
+      "binding": "heating_compressor_max_frequency",
+      "offline_name": "heating_max_frequency_hz",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Observed maximum heating request 82.0 Hz matches the 1.60 settings layout relative to the filter countdown."
+      },
+      "raw_bounds": [
+        0,
+        2000
+      ]
     },
     {
       "id": "sensors_te0_outdoor_temp",
@@ -450,6 +590,266 @@
       }
     },
     {
+      "id": "calculated_flow_set",
+      "bank": 1,
+      "address": "01f3",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "\u00b0C",
+      "access": "read",
+      "binding": "calculated_flow_set",
+      "offline_name": "target_flow_c",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "EX50 curve 5 interpolation plus the signed room correction, reproduced across warm and cold captures."
+      },
+      "raw_bounds": [
+        -500,
+        1200
+      ]
+    },
+    {
+      "id": "flow_room_correction",
+      "bank": 1,
+      "address": "01f9",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "K",
+      "access": "read",
+      "binding": "flow_room_correction",
+      "offline_name": "flow_room_correction_k",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "EX50 Out & In: twice the difference between 0219 and 01ff, observed upper limit +100 raw."
+      },
+      "raw_bounds": [
+        -500,
+        500
+      ]
+    },
+    {
+      "id": "hot_water_calculated_setting",
+      "bank": 1,
+      "address": "02b4",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "\u00b0C",
+      "access": "read",
+      "binding": "hot_water_calculated_setting",
+      "offline_name": "hot_water_target_c",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Actual selected target changes from normal setting to extra target in the panel capture. Both long and short blocks."
+      },
+      "raw_bounds": [
+        0,
+        1000
+      ]
+    },
+    {
+      "id": "hot_water_runtime_remaining",
+      "bank": 1,
+      "address": "02b8",
+      "type": "i16",
+      "divisor": 1,
+      "unit": "s",
+      "access": "read",
+      "binding": "hot_water_runtime_remaining",
+      "offline_name": "hot_water_runtime_remaining_s",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Counts down from the configured 30 minutes while the water demand bit is set. May end early."
+      },
+      "raw_bounds": [
+        0,
+        15300
+      ]
+    },
+    {
+      "id": "hot_water_pause_remaining",
+      "bank": 1,
+      "address": "02ba",
+      "type": "i16",
+      "divisor": 1,
+      "unit": "s",
+      "access": "read",
+      "binding": "hot_water_pause_remaining",
+      "offline_name": "hot_water_pause_remaining_s",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Counts down from the configured 20 minute pause. Can overlap the runtime timer."
+      },
+      "raw_bounds": [
+        0,
+        15300
+      ]
+    },
+    {
+      "id": "fan_speed_duty",
+      "bank": 1,
+      "address": "02c3",
+      "type": "u16",
+      "divisor": 10,
+      "unit": "%",
+      "access": "read",
+      "binding": "fan_speed_duty",
+      "offline_name": "fan_duty_percent",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "60.9% equals 87% adjusted by -30%. Drops to zero in the panel fireplace trial."
+      },
+      "raw_bounds": [
+        0,
+        1000
+      ]
+    },
+    {
+      "id": "condensing_temperature",
+      "bank": 1,
+      "address": "02cb",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "\u00b0C",
+      "access": "read",
+      "binding": "condensing_temperature",
+      "offline_name": "condensing_temperature_c",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Inherited 1.6/1.8 sequence. Tracks TE5 with a compressor-dependent offset and maps to 02cd."
+      },
+      "raw_bounds": [
+        -500,
+        1500
+      ]
+    },
+    {
+      "id": "condensing_pressure",
+      "bank": 1,
+      "address": "02cd",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "bar",
+      "access": "read",
+      "binding": "condensing_pressure",
+      "offline_name": "condensing_pressure_bar",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "High side of the exact 02d1 ratio. Scale from earlier decoders. May be calculated."
+      },
+      "raw_bounds": [
+        1,
+        1000
+      ]
+    },
+    {
+      "id": "evaporator_pressure",
+      "bank": 1,
+      "address": "02cf",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "bar",
+      "access": "read",
+      "binding": "evaporator_pressure",
+      "offline_name": "evaporator_pressure_bar",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Low side of the exact 02d1 ratio. Tracks TE6. Scale from earlier decoders. May be calculated."
+      },
+      "raw_bounds": [
+        1,
+        1000
+      ]
+    },
+    {
+      "id": "pressure_ratio",
+      "bank": 1,
+      "address": "02d1",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "",
+      "access": "read",
+      "binding": "pressure_ratio",
+      "offline_name": "pressure_ratio",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Equals integer truncation of ten times 02cd / 02cf in all checked power replies."
+      },
+      "raw_bounds": [
+        1,
+        1000
+      ]
+    },
+    {
+      "id": "heating_frequency_request",
+      "bank": 1,
+      "address": "02d5",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "Hz",
+      "access": "read",
+      "binding": "heating_frequency_request",
+      "offline_name": "heating_request_hz",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Heating frequency request, can persist through defrost or water production. Not actual Hz."
+      },
+      "raw_bounds": [
+        0,
+        2000
+      ]
+    },
+    {
+      "id": "hot_water_frequency_request",
+      "bank": 1,
+      "address": "02d7",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "Hz",
+      "access": "read",
+      "binding": "hot_water_frequency_request",
+      "offline_name": "water_request_hz",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Nonzero only with a water demand in close status pairs. Can persist at zero actual frequency."
+      },
+      "raw_bounds": [
+        0,
+        2000
+      ]
+    },
+    {
+      "id": "compressor_frequency_request",
+      "bank": 1,
+      "address": "02d9",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "Hz",
+      "access": "read",
+      "binding": "compressor_frequency_request",
+      "offline_name": "compressor_request_hz",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Pre-limit request. Falls to zero before the actual frequency during ramp-down."
+      },
+      "raw_bounds": [
+        0,
+        2000
+      ]
+    },
+    {
       "id": "heatpump_current_compressor_frequency",
       "bank": 1,
       "address": "02e9",
@@ -529,6 +929,106 @@
         "reference": "PROTOCOL170.md",
         "note": "Existing protocol-170 range mapping; see PROTOCOL170.md."
       }
+    },
+    {
+      "id": "compressor_off_timer",
+      "bank": 1,
+      "address": "0323",
+      "type": "i16",
+      "divisor": 1,
+      "unit": "s",
+      "access": "read",
+      "binding": "compressor_off_timer",
+      "offline_name": "compressor_off_timer_s",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Counts down from 300 s after compressor stop. Can run concurrently with the start interval timer."
+      },
+      "raw_bounds": [
+        0,
+        3600
+      ]
+    },
+    {
+      "id": "compressor_start_timer",
+      "bank": 1,
+      "address": "0327",
+      "type": "i16",
+      "divisor": 1,
+      "unit": "s",
+      "access": "read",
+      "binding": "compressor_start_timer",
+      "offline_name": "compressor_start_timer_s",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Counts down from 900 s after compressor start, including while subsequently stopped."
+      },
+      "raw_bounds": [
+        0,
+        3600
+      ]
+    },
+    {
+      "id": "compressor_run_timer",
+      "bank": 1,
+      "address": "032f",
+      "type": "i16",
+      "divisor": 1,
+      "unit": "s",
+      "access": "read",
+      "binding": "compressor_run_timer",
+      "offline_name": "compressor_run_timer_s",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Returns to 3000 s when stopped. Often zero at ramp-down for defrost, but not a time-to-defrost prediction."
+      },
+      "raw_bounds": [
+        0,
+        3600
+      ]
+    },
+    {
+      "id": "expansion_valve_calculated_setting",
+      "bank": 1,
+      "address": "033d",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "K",
+      "access": "read",
+      "binding": "expansion_valve_calculated_setting",
+      "offline_name": "expansion_target_k",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Same sequence as 1.8. Frequency-dependent target for the TE4 minus TE5 difference at 0341."
+      },
+      "raw_bounds": [
+        0,
+        800
+      ]
+    },
+    {
+      "id": "expansion_valve_temperature_difference",
+      "bank": 1,
+      "address": "0341",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "K",
+      "access": "read",
+      "binding": "expansion_valve_temperature_difference",
+      "offline_name": "expansion_delta_k",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Matches contemporaneous TE4 minus TE5 within sampling differences. Signed even while idle."
+      },
+      "raw_bounds": [
+        -900,
+        1200
+      ]
     },
     {
       "id": "compressor_energy",

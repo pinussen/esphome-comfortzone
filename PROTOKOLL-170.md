@@ -770,3 +770,147 @@ is stopped, and unsupported register/profile interpretations remain unknown.
 Host regressions cover the observed 30 s gap, expiry at the boundary, changed
 status, invalid/partial frames, and timestamp rollover. Firmware installation
 and a longer post-install observation are still required for live confirmation.
+
+## 2026-12-12 · Larmlogg och fler driftvärden i EX50
+
+Den här analysen uppdaterar de preliminära tolkningarna av bank 03,
+avfrostning, veckostart och CW heater allowed ovan. Underlaget är sju
+separata inspelningar från oktober till december. En kort oktoberfil
+överlappade en längre och togs bort. En ny kvart med 3 780 CRC-giltiga
+ramar användes separat för kontroll. Alla siffror avser samma installation.
+En observation är ett svar eller ett par av svar. Räkna tid genom att
+integrera tidsstämplar och hantera luckor separat.
+
+### Larmlogg och aktuellt driftstopp
+
+Bank 03 från `0d15` innehåller en ring med 30 poster. Första byten pekar
+på **nästa skrivplats**, med index 0–29. Följande 420 byte innehåller
+30 poster om 14 byte. Sista byten är ännu okänd. Ordningen följer indexet
+även om klockan har ställts tillbaka. För en post anger de första sex
+bytena dag, månad, år från 2000, timme, minut och sekund enligt pumpens
+lokala klocka. Därefter kommer händelse och typ. De sista sex bytena
+saknar säker tolkning.
+
+| Händelse och typ i hex | Tolkning | Underlag |
+|---|---|---|
+| `01 01` | Högt gastryck | Två avlästa larm på panelen och samma typ vid ett tredje stopp |
+| `01 02` | Inverter alarm | Ett panelbekräftat tillfälle |
+| `01 xx` | Annat utlöst larm | Typkoden bevaras även om namnet saknas |
+| `00 00` | Annan händelse, ofta vid omstart | Ingen säker information om kvittering |
+| `02 xx`, `03 xx` | Följdhändelser | Exakt betydelse återstår att bekräfta |
+
+Avkodaren tar svar på `0d15`, `0dc7` och `0e79` i den ordningen från
+samma pump till samma mottagare inom två sekunder. Den behöver 178, 178
+och 66 byte. Ett längre slutsvar på 178 byte läses bara till gränsen.
+Poster 12 och 25 delas över två svar. Hela journalen måste valideras,
+inklusive datum, och två kompletta avläsningar måste vara lika inom
+180 sekunder. En ändrad skrivpekare gör att liveindikeringen inväntar
+ny bekräftelse. Kontrollen gav 107 408 kompletta avläsningar i de sju
+inspelningarna. Den extra kvarten gav 73 med samma innehåll.
+
+I HA är `Last pump alarm` den senaste posten med händelse 01.
+`Last pump event` kan vara senare. Historiken finns kvar vid tystnad.
+`Pump event log fresh` förutsätter en aktuell bekräftelse. Ett avbrott kan
+därför synas som okänt driftstopp även om det finns en äldre larmtext.
+
+`Suspected compressor alarm stop` kräver att senaste journalposten
+är ett av de två kända larmen, att kaminläget är av och att kompressorns
+frekvens, in- och uteffekt är noll i en sammanhängande effektavläsning.
+Status ska vara `2802000010`, `3802000010` eller `2806000010` och ha
+parats med aktuell effekt. Kaminläget gav också `2806000010` vid ett
+paneltest. De gamla larmmaskerna låg kvar på noll under stoppen. HA:s
+historik och larmloggen visar sambandet i efterhand. Råfilerna innehöll
+ingen hel övergång till ett nytt sådant larm. Testerna för positivt
+larmstopp använder därför konstruerade ramar. Maskiner med andra profiler
+eller andra typer av larm kan behöva ytterligare avkodning.
+
+`Electric heater only` kräver positivt tillskott med stillastående
+kompressor och konsekvent summa i samma svar. Det inträffade i 3 912
+av 150 087 effektsvar, även vid normal drift. Enbart elpatron innebär
+alltså inget säkert larm. Inget larm kvitteras och inga nya kommandon
+skickas av diagnostiken.
+
+### Värmekurva och rumskorrigering
+
+I läget Out & In gav alla 133 382 korta svar på `01:01f3` samma samband,
+med råvärden i tiondelar.
+
+```text
+rumskorrigering (01f9) = min(100, 2 × (valt rumsvärde 0219 − TE3 01ff))
+grundvärde             = framledningsbörvärde 01f3 − rumskorrigering
+```
+
+I 16 649 större svar låg även utetemperaturen `01e5` och sex kurvpunkter
+från `01e7` till `01f1`. På kurva 5 gav de fyra första punkterna
+25,8 / 30,0 / 34,7 / 37,6 °C vid +10 / +5 / 0 / −5 °C. Linjär interpolation
+med heltalsdelen av ändringen mot nästa kallare punkt stämde varje gång.
+Ovanför +10 °C fortsatte första lutningen. Uppmätt område var −4,7 till
++19,4 °C. De två sista punkterna, andra kurvor och undre gränsen för
+rumskorrigeringen är inte verifierade.
+
+Den nya kvarten gav 94 av 94 för korrigeringen och 13 av 13 för kurvan.
+Vid −0,3 °C ute gav kurvan 34,8 °C. Med TE3 på 24,7 °C och valt värde
+29 °C tillkom 8,6 K, vilket gav 43,4 °C. Ett prissteg på 2 °C kan alltså
+flytta framledningsbörvärdet 4 K innan övre begränsningen nås.
+Firmware läser börvärdet och korrigeringen direkt ur samma svar.
+
+### Drift, elpatron och varmvatten
+
+| Bank och byte | Tolkning | Kontroll |
+|---|---|---|
+| `01:0018` bit 02 / 04 | Värmebehov / varmvattenbehov | Kan vara aktiva samtidigt och under avfrostning |
+| `01:0017` bit 08 och `0018` bitarna 04 och 08 | Kompressorbegäran för varmvatten | Alla tre bitar krävs. Positivt `02d7` i 5 160 par |
+| `01:0017` bit 10 | Kallvädersflagga | Växlar nära −0,5 respektive +0,5 °C. Exakt funktion okänd |
+| `01:0018` värde 18/1A/1C/1E och `001b` värde 16 | Avfrostning | Av 18 613 närliggande effektsvar visade samtliga stillastående kompressor och 3 206 även eltillskott |
+| `01:0145` ord mask 001E | Steg för elpatronen | 117 284 par, 5 070 med effekt. Alla tretton nivåer 0–6 kW stämde mot 0315 |
+| `01:02b4` | Valt varmvattenbörvärde | 53,1 °C normalt och 70,0 °C vid extra varmvatten |
+| `01:02b8` / `02ba` | Kvarvarande gångtid och paus för varmvatten i sekunder | Räknarna kan överlappa |
+| `01:02c3` | Fläktens styrsignal | 87 % med 30 % reduktion gav 60,9 % i lågläge |
+| `01:02cb`–`02d1` | Kondenseringstemperatur, två uppskattade tryck och kvot | Alla 150 087 kvoter gav heltalsdelen av 10 × 02cd / 02cf. Separata tryckgivare har inte bekräftats |
+| `01:02d5` / `02d7` / `02d9` | Begärda frekvenser för värme, varmvatten och kompressor | Faktisk frekvens finns fortfarande i 02e9 |
+| `01:0323` / `0327` | Nedräkning från 300 s efter stopp respektive 900 s efter start | 372 stopp och 511 starter med mindre än 10 s mellan mätpunkterna. Ingen start tidigare än båda räknarna medgav |
+| `01:032f` | Experimentell gångtidsräknare | Utgår från 3 000 s. Exakt avfrostningstid kan inte beräknas av den |
+| `01:033d` / `0341` | Troligt mål och differens för expansionsventilen | 0341 låg inom 0,1 K från TE4 minus TE5 i 119 891 av 125 100 par. Målet bygger på äldre layout |
+
+Vid jämförelse används det närmaste svaret inom mindre än två sekunder.
+Villkoret för kompressorbegäran gav inga avvikelser i 125 100 råa par.
+Av dessa godkänns 125 099 för publicering. Ett ensamt `281a000010` har
+en avvikande sista byte och lämnas okänt. I samtliga 572 par med varmvattenbehov
+och släckt bit 08 i `0017` var tillskottet på. Biten släcktes kring 53 °C
+vid två veckohöjningar och tändes igen kring 43 °C. Villkoret bakom själva
+omslaget är okänt. Den avlästa veckotimern och varmvattenbehovet räcker
+inte för att fastställa vilket värmeslag som faktiskt produceras.
+
+För den här EX50 med 6 kW elpatron ger `mask = ord & 0x1e` och
+`(mask & 0x0e) × 250 + (2500 om bit 0x10 är satt)` effekten i W.
+Maskerna 10, 12 och 14 i hex saknar observationer. Där visas bara masken.
+Använd ordinarie effektfält i energimätningen. Fördelningen mellan värme
+och varmvatten ändras inte av denna analys.
+
+### Scheman och inställningar
+
+I `03:0f1e` finns fyra fyrabytesposter för dagkod, timme, minut och funktion.
+Koderna 09/0a stämde med vardag/helg och 08/07 med start/slut på dagperioden.
+`01:0013` bit 04 följde 05–19 på vardagar och 06–19 på helger i 149 958
+svar enligt pumpens klocka. Det visar tidsperioden även när fläkten är i lågläge.
+
+`03:0f2e` hade `01 02 00 06`. Båda observerade måndagarna kl. 02.00–02.10
+hade `01:0016` bit 80 tillsammans med bit 20. Det gav 131 observationer.
+Manuell extra varmvattenkörning gav enbart bit 20. Detta stämmer med
+veckostart i EX50 G2-manualen från 2018, avsnitt 2.12. Flaggan visar
+startfasen och kan inte bekräfta att en behandling har genomförts.
+
+| Inställning i bank 00 | Observation | Bedömning |
+|---|---|---|
+| `0330` | +1,1 K | Kandidat för CW heater allowed. Panelvärde och placering stämmer. Avsnitt 2.4 beskriver marginal mot rumsvärdet för husvärmens eltillskott |
+| `033a` | 100 % | Kandidat för cirkulationspumpens inställning med stöd av 1.60-layouten. Verkligt flöde okänt |
+| `0375` | 1,5 K | VV-hysteres. Flera starter vid 51,6 °C när målet var 53,1 °C |
+| `03fd` / `03ff` | −30 % / +30 % | Relativ justering i lågt/högt fläktläge. Högsta verkliga styrsignal okänd |
+| `0421` / `0423` | 25 / 82 Hz | Överensstämmer med minsta och största positiva värmebegäran och äldre registerlayout |
+
+För att upprepa analysen utan att hålla hela veckofiler i minnet kör
+`python3 diagnostics_v170.py fil1.pcap fil2.pcap > kontroll.json`.
+Verktyget separerar filer och adresspar. Ofullständiga fält och trasig
+CRC tas inte med. Överlappande filer måste väljas bort innan man summerar.
+För löpande råvärden och samtliga poster i en mindre fångst används
+`python3 pcap_decode_v170.py fil1.pcap --output avkodat.json`.
