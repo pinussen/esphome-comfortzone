@@ -148,6 +148,7 @@ class comfortzone_heatpump
 	uint32_t clock_read_age() const;
 	const ComfortzoneEvents170 &events_170() const { return events_170_; }
 	bool events_fresh() const { return events_170_.fresh(static_cast<uint32_t>(millis())); }
+	void set_ex50_circuit_allocation(bool enabled) { ex50_circuit_allocation_ = enabled; }
 	ComfortzoneOperating170::Result operating_170() const;
 	ComfortzoneOperating170::Result operating_170(uint32_t now) const;
 #endif
@@ -159,6 +160,7 @@ class comfortzone_heatpump
 #if HP_PROTOCOL == HP_PROTOCOL_1_7
 	ComfortzoneEvents170 events_170_;
 	ComfortzoneOperating170 operating_170_;
+	bool ex50_circuit_allocation_{false};
     uint32_t priority_read_time_{0}, fireplace_read_time_{0}, extra_water_read_time_{0};
     bool stage_priority_170_(bool set_bits);
     bool priority_set_phase_{false};

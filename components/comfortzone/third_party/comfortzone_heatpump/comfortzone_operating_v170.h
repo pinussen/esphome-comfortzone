@@ -13,6 +13,9 @@ public:
     // Allow missed polling cycles, while still expiring a silent source.
     static constexpr uint32_t MAX_AGE_MS = 45000;
     static constexpr uint32_t PAIR_WINDOW_MS = 2000;
+    static constexpr uint32_t SETTINGS_MAX_AGE_MS = 90000;
+    static constexpr uint16_t NO_COMMAND = 0xffff;
+    enum class Allocation : byte { NONE, STOPPED, PROFILE, CIRCUIT, CONFLICT };
 
     struct Result {
         bool status_known = false;
@@ -37,6 +40,8 @@ public:
         float input_power = NAN;
         float heating_input = NAN, water_input = NAN;
         float heating_cop = NAN, water_cop = NAN;
+        Allocation allocation = Allocation::NONE;
+        uint16_t circuit_command = NO_COMMAND; // candidate, tenths of a percent
     };
 
     // flags, when present, covers all four bytes 01:0013..0016.
@@ -79,9 +84,23 @@ public:
         return (mask & 0x0e) * 250 + ((mask & 0x10) ? 2500 : 0);
     }
 
+    // Bank 00 settings can span multiple separate replies. A changed value
+    // revokes the current power sample's circuit evidence immediately.
+    void circuit_setting(uint16_t address, uint16_t value, uint32_t now) {
+        switch (address) {
+            case 0x33a: heating_setting_.set(value == HEATING_COMMAND, now); break;
+            case 0x33c: idle_setting_.set(value == 300, now); break;
+            case 0x3e8: water_setting_.set(value == WATER_COMMAND, now); break;
+            default: return;
+        }
+        if (!settings_ready(now)) circuit_sample_ = false;
+    }
+
     void power(uint16_t frequency, uint16_t output, uint16_t additional,
-               uint16_t total, uint16_t input, uint32_t now) {
+               uint16_t total, uint16_t input, uint32_t now, uint16_t command = NO_COMMAND) {
         if (additional != additional_) heater_pair_ = false;
+        command_ = command;
+        circuit_sample_ = command != NO_COMMAND && settings_ready(now);
         frequency_ = frequency; output_ = output; additional_ = additional;
         total_ = total; input_ = input;
         power_time_ = now;
@@ -96,7 +115,53 @@ public:
 
     // alarm_code is the type of the newest journal event if it is an
     // alarm raise, otherwise zero. Negative means no fresh confirmed log.
-    Result result(uint32_t now, int alarm_code = -1) const {
+    Result result(uint32_t now, int alarm_code = -1, bool use_circuit = false) const {
+        auto r = classify(now, alarm_code);
+        if (!power_seen_ || now-power_time_ > MAX_AGE_MS) return r;
+        if (command_ <= 1000) r.circuit_command = command_;
+        if (std::isfinite(r.heating_input))
+            r.allocation = input_ == 0 ? Allocation::STOPPED : Allocation::PROFILE;
+        // heater_only_known also requires a consistent sum and either a
+        // fully stopped compressor or positive frequency, input and output.
+        if (!use_circuit || !r.heater_only_known) return r;
+        if (input_ == 0) {
+            r.heating_input = r.water_input = 0;
+            r.allocation = Allocation::STOPPED;
+            return r;
+        }
+        if (!circuit_sample_ || !settings_ready(now)) return r;
+        const bool water = command_ == WATER_COMMAND;
+        const bool output_paired = r.stage_mask_known &&
+            (power_time_ - output_time_ <= PAIR_WINDOW_MS ||
+             output_time_ - power_time_ <= PAIR_WINDOW_MS);
+        if ((!water && command_ != HEATING_COMMAND) ||
+            (r.production_known && (r.mode == CZMD_HOT_WATER) != water) ||
+            (output_paired && r.water_output != water)) {
+            // Do not guess during a transition or expose a contradictory COP.
+            r.heating_input = r.water_input = r.heating_cop = r.water_cop = NAN;
+            r.allocation = Allocation::CONFLICT;
+            return r;
+        }
+        // Attribute compressor watts only. Preserve the stricter requirements
+        // for COP, mode, actual production flags and the separate heater.
+        r.heating_input = water ? 0 : input_;
+        r.water_input = water ? input_ : 0;
+        r.allocation = Allocation::CIRCUIT;
+        return r;
+    }
+
+private:
+    static constexpr uint16_t HEATING_COMMAND = 1000, WATER_COMMAND = 550;
+    struct Setting {
+        uint32_t updated = 0;
+        bool matches = false;
+        void set(bool match, uint32_t now) { matches = match; updated = now; }
+        bool fresh(uint32_t now) const { return matches && now-updated <= SETTINGS_MAX_AGE_MS; }
+    };
+    bool settings_ready(uint32_t now) const {
+        return heating_setting_.fresh(now) && idle_setting_.fresh(now) && water_setting_.fresh(now);
+    }
+    Result classify(uint32_t now, int alarm_code) const {
         Result r;
         r.stage_mask_known = outputs_seen_ && now-output_time_ <= MAX_AGE_MS;
         if (r.stage_mask_known) {
@@ -204,7 +269,6 @@ public:
         return r;
     }
 
-private:
     // Accept any arrival order. Only a fresh triplet renews this estimate.
     // The usual seven-second poll does not flicker to unknown on each reply.
     void check_heater_pair(uint32_t now) {
@@ -261,6 +325,9 @@ private:
     }
 
     byte status_[5]{};
+    Setting heating_setting_, idle_setting_, water_setting_;
+    uint16_t command_ = NO_COMMAND;
+    bool circuit_sample_ = false;
     uint16_t frequency_{}, output_{}, additional_{}, total_{}, input_{};
     uint32_t status_time_{}, power_time_{};
     bool status_seen_ = false, power_seen_ = false, paired_ = false;

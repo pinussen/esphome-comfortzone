@@ -5,6 +5,7 @@
 #include "status_fixture.h"
 #include "operating_test.h"
 #include "panel_controls_test.h"
+#include "allocation_replay.h"
 #ifdef TEST_ESPHOME_PROBE
 #include "../components/comfortzone/comfortzone_probe.h"
 #include "../components/comfortzone/comfortzone_energy.h"
@@ -449,6 +450,7 @@ int main(int argc, char **argv) {
   for (int file = 1; file < argc; ++file) {
     // Separate captures may be days apart or come from different pumps.
     Bus bus; comfortzone_heatpump hp(&bus);
+    AllocationReplay allocation;
     std::ifstream input(argv[file], std::ios::binary);
     assert(input.is_open());
     unsigned alarm_stops = 0, journal_reads = 0, heater_only = 0, defrost = 0;
@@ -458,6 +460,7 @@ int main(int argc, char **argv) {
       test_millis = uint32_t(head[0]) | uint32_t(head[1]) << 8 |
                     uint32_t(head[2]) << 16 | uint32_t(head[3]) << 24;
       const unsigned size = head[4] | head[5] << 8;
+      allocation.before_frame(hp, test_millis);
       std::vector<byte> f(size);
       assert(input.read(reinterpret_cast<char *>(f.data()), size));
       bus.feed(f);
@@ -493,6 +496,7 @@ int main(int argc, char **argv) {
               << ", suspected stop=" << alarm_stops << ", heater only=" << heater_only
               << ", heater water=" << heater_water << ", heater room=" << heater_room
               << ", defrost=" << defrost << ", records=" << hp.events_170().count() << "\n";
+    allocation.report();
   }
   std::cout << "Write tests passed; replayed " << replayed << " captured frames\n";
 }

@@ -1,7 +1,15 @@
 # Optional EX50 / protocol 170 entities. Include alongside comfortzone-package.yaml.
 # Register evidence and limitations: CODE-REVIEW.md and PROTOKOLL-170.md.
+comfortzone:
+  # Only when the pump reports all three validated settings (30/55/100%).
+  # Set false in the device YAML for the original status-only allocation.
+  ex50_circuit_allocation: true
+
 sensor:
   - platform: comfortzone
+    circulation_command:
+      name: "Circulation command candidate"
+      entity_category: diagnostic
     sensors_te10_temp:
       name: "TE10 temperature"
       disabled_by_default: true
@@ -164,6 +172,9 @@ sensor:
       disabled_by_default: true
 text_sensor:
   - platform: comfortzone
+    compressor_allocation:
+      name: "Compressor electricity allocation"
+      entity_category: diagnostic
     heater_stages:
       name: "Electric heater stage mask"
       entity_category: diagnostic

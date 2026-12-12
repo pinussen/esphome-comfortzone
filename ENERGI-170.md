@@ -232,17 +232,18 @@ The candidate at 01:02c9 is part of the power reply. On this EX50 the
 observed values 550 and 1000 distinguish hot water and space heating.
 300 occurred only with zero production. The circuit mapping is specific
 to this configuration and could fail if the two speeds were set equal.
-No live HA accounting rule changed.
+This first experiment ran offline. The firmware test below adds checks
+against the observed settings and the output word.
 
 The `candidate_circulation` model in `allocation_audit_v170.py` applies
 the same 45-second maximum sample age as `candidate_retain_pair`, the
-model of the installed allocation rule. It requires positive frequency,
+model of the previous allocation rule. It requires positive frequency,
 output and electrical input, plus a consistent total. It rejects missing
 or unfamiliar commands and conflicts with a paired production profile.
 Even during simultaneous operation only compressor input watts are
 assigned. No heater consumption is added to that total.
 
-| Capture | Compressor input | Unassigned with installed rule | Unassigned in experiment |
+| Capture | Compressor input | Unassigned with previous rule | Unassigned in experiment |
 |---|---:|---:|---:|
 | Oct 28 – Nov 4 | 101.422 kWh | 5.453 kWh | 0.030 kWh |
 | Nov 28 – Dec 5 | 118.635 kWh | 10.443 kWh | 0.057 kWh |
@@ -279,3 +280,41 @@ Both tools run offline on CRC-checked captures. No recording gaps are
 backfilled beyond 45 seconds. Reuse the commands above and compare
 `candidate_circulation` and `circulation_comparable` in the respective
 JSON reports.
+
+### EX50 allocation in ESPHome
+
+`comfortzone-protocol170.yaml` enables `ex50_circuit_allocation`. The base
+component defaults to false. The option only changes local reporting. To
+restore the previous split, set the option to false in the device's
+`comfortzone:` block.
+
+* The readings at 00:033a, 00:033c and 00:03e8 must match 1000, 300 and
+  550 respectively and be at most 90 seconds old. A change drops the
+  evidence for the previous power sample. A missing setting or command
+  falls back to the original status profiles.
+* With a coherent, running compressor, use 01:02c9 from the **same reply**
+  as the power sample. The expected values are 1000 for heating and 550
+  for water. A conflicting paired status or hot water output bit within
+  two seconds blocks allocation. Unexpected commands also block it.
+  Stopped compressors contribute zero even with the heater running.
+  Power expires after 45 seconds. COP still needs a production profile.
+* `Compressor electricity allocation` reports `circuit_heating`,
+  `circuit_hot_water`, `profile_heating`, `profile_hot_water`, `stopped`,
+  `conflict`, `unassigned` or `unknown`. `Circulation command candidate`
+  shows the possible command in percent. Physical pump speed is unverified.
+
+`tests/allocation_replay.h` replays the same frames through both C++
+classifiers and the one-second ESPHome power observer. The Python experiment
+above uses continuous intervals, so the two totals differ slightly.
+
+| Capture | Compressor input | Previous unassigned | New unassigned | Heating | Hot water |
+|---|---:|---:|---:|---:|---:|
+| Oct 28 – Nov 4 | 101.361 kWh | 5.530 kWh | 0.032 kWh | 91.433 kWh | 9.895 kWh |
+| Nov 28 – Dec 5 | 118.554 kWh | 10.557 kWh | 0.063 kWh | 108.349 kWh | 10.143 kWh |
+
+This measures how much electricity can be classified. It does not show
+energy savings. In HA, `Total Daily Input Energy` remains compressor
+electricity in Wh. The heating and water readings are children of that
+total. The difference is unassigned compressor electricity. Track
+`Additional energy` separately in kWh. Installation leaves earlier
+statistics intact and cannot recover readings missed during outages.

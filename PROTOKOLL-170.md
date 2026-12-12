@@ -809,6 +809,13 @@ inklusive datum, och två kompletta avläsningar måste vara lika inom
 ny bekräftelse. Kontrollen gav 107 408 kompletta avläsningar i de sju
 inspelningarna. Den extra kvarten gav 73 med samma innehåll.
 
+För en redan bekräftad och aktuell logg kan avkodaren även kontrollera
+att innehållet är oförändrat när enskilda svar faller bort. Den jämför
+första delen, båda övriga delar i valfri ordning och första delen igen
+inom 60 sekunder. Alla 422 byte och mottagaren måste stämma. Vid ändring
+eller om loggen blivit för gammal krävs åter två kompletta avläsningar.
+Det går alltså inte att skapa en ny larmpost från delar av olika läsningar.
+
 I HA är `Last pump alarm` den senaste posten med händelse 01.
 `Last pump event` kan vara senare. Historiken finns kvar vid tystnad.
 `Pump event log fresh` förutsätter en aktuell bekräftelse. Ett avbrott kan
@@ -1118,9 +1125,13 @@ De fem nya inspelningarna från kvällen gav enbart värdet 1 000. De
 bekräftar därför bara det fallet.
 
 För avkodning finns `candidate_circulation_command_pct`. Ändras en
-inställning kan denna koppling till driftsätt försvinna helt. Därför
-prövas fördelningen bara i efterhand med inspelningar från den här
-anläggningen. Se [jämförelsen mot värmeräknarna](ENERGI-170.md#circulation-command-experiment).
+inställning kan denna koppling till driftsätt försvinna helt. I
+`comfortzone-protocol170.yaml` aktiverar `ex50_circuit_allocation`
+fördelning av kompressorelen efter kontroll av alla tre inställningar
+och effektvärdena. Motstridiga signaler ger ofördelad el. Det påverkar
+varken styrningen eller elpatronens separata räknare. Se
+[jämförelsen mot värmeräknarna](ENERGI-170.md#circulation-command-experiment)
+och [testet av ESPHome-koden](ENERGI-170.md#ex50-allocation-in-esphome).
 
 ### Tryck och temperatur
 

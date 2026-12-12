@@ -10,6 +10,7 @@ public:
     static constexpr unsigned COUNT = 30;
     static constexpr uint32_t MAX_SPAN_MS = 2000;
     static constexpr uint32_t MAX_AGE_MS = 180000;
+    static constexpr uint32_t RECHECK_MS = 60000;
 
     struct Event {
         uint8_t day, month, year, hour, minute, second, kind, code;
@@ -61,8 +62,12 @@ public:
         const unsigned length = address == LAST ? 66 : 178;
         if (size != length && !(address == LAST && size == 178)) {
             expected_ = 0;
+            recheck_mask_ = 0;
             return false;
         }
+        // Compare before any destination or buffer change. This path can
+        // only renew a currently valid, byte-identical published journal.
+        recheck(address, data, length, destination, now);
         if (address == FIRST) {
             const bool same_reader = std::memcmp(destination, destination_, 4) == 0;
             candidate_ = candidate_ && same_reader && now - candidate_at_ <= MAX_AGE_MS;
@@ -111,6 +116,8 @@ public:
             count_ = used;
             confirmed_at_ = now;
             current_ = true;
+            reference_valid_ = true;
+            recheck_mask_ = 0;
         }
         candidate_ = true;
         candidate_at_ = now;
@@ -120,6 +127,34 @@ public:
 private:
     static constexpr uint16_t FIRST = 0x0d15, MIDDLE = FIRST + 178, LAST = MIDDLE + 178;
     static_assert(sizeof(Event) == 8, "Unexpected event padding");
+    // Missing replies often occur in different polling rounds. To keep an
+    // unchanged log current we require all 422 bytes against an existing
+    // confirmed image and re-read the header after both other slices.
+    // This never assembles new records, repairs a candidate or revives an
+    // expired log. The first changed byte requires normal reacquisition.
+    void recheck(uint16_t address, const uint8_t *data, unsigned length,
+                 const uint8_t *destination, uint32_t now) {
+        if (!reference_valid_) return;
+        if (!fresh(now) || std::memcmp(destination, destination_, 4) != 0 ||
+            std::memcmp(raw_ + (address - FIRST), data, length) != 0) {
+            reference_valid_ = false;
+            recheck_mask_ = 0;
+            return;
+        }
+        if (now - recheck_started_ > RECHECK_MS) recheck_mask_ = 0;
+        if (address == FIRST) {
+            if (recheck_mask_ == 7) {
+                confirmed_at_ = now;
+                recheck_mask_ = 0;
+            }
+            if (!recheck_mask_) {
+                recheck_started_ = now;
+                recheck_mask_ = 1;
+            }
+        } else if (recheck_mask_) {
+            recheck_mask_ |= address == MIDDLE ? 2 : 4;
+        }
+    }
     static bool blank(const uint8_t *row) {
         if (row[0] != 0 && row[0] != 0xff) return false;
         for (unsigned i = 1; i < 14; ++i) if (row[i] != row[0]) return false;
@@ -132,7 +167,10 @@ private:
     uint8_t raw_[1 + 14 * COUNT + 1]{}, destination_[4]{};
     Event events_[COUNT]{};
     uint32_t started_ = 0, candidate_at_ = 0, confirmed_at_ = 0;
+    uint32_t recheck_started_ = 0;
     uint16_t expected_ = 0;
     uint8_t next_ = 0, count_ = 0;
     bool candidate_ = false, current_ = false;
+    uint8_t recheck_mask_ = 0;
+    bool reference_valid_ = false;
 };

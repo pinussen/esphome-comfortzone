@@ -28,7 +28,7 @@ ComfortzoneOperating170::Result comfortzone_heatpump::operating_170(uint32_t now
 	int alarm_code = -1;
 	if (event && events_170_.fresh(now))
 		alarm_code = event->raised() ? event->code : 0;
-	return operating_170_.result(now, alarm_code);
+	return operating_170_.result(now, alarm_code, ex50_circuit_allocation_);
 }
 #endif
 

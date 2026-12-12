@@ -52,6 +52,11 @@ bool czdec::decode_v170_ranges(comfortzone_heatpump *hp, CZ_PACKET_HEADER *frame
         }
     }
     if (frame->reg_num[6] == 0) {
+        const auto now = static_cast<uint32_t>(millis());
+        static constexpr uint16_t settings[] = {0x33a, 0x33c, 0x3e8};
+        for (auto address : settings)
+            if (const auto p = r.at(address, 2))
+                hp->operating_170_.circuit_setting(address, get_uint16(p), now);
         if (const auto flags = r.at(0x0e, 2)) {
             s.hot_water_priority_setting = get_uint16(flags) & 3;
             hp->priority_read_time_ = static_cast<uint32_t>(millis());
@@ -78,9 +83,11 @@ bool czdec::decode_v170_ranges(comfortzone_heatpump *hp, CZ_PACKET_HEADER *frame
         // One contiguous snapshot must cover frequency and every power field;
         // do not combine a partial reply with previously cached scalar values.
         if (const auto power = r.at(0x2e9, 0x323-0x2e9)) {
+            const auto command = r.at(0x2c9, 2);
             hp->operating_170_.power(get_uint16(power), get_uint16(power+0x313-0x2e9),
                 get_uint16(power+0x315-0x2e9), get_uint16(power+0x319-0x2e9),
-                get_uint16(power+0x321-0x2e9), now);
+                get_uint16(power+0x321-0x2e9), now,
+                command ? get_uint16(command) : ComfortzoneOperating170::NO_COMMAND);
         }
         // Both the short six-byte clock and larger temperature snapshots.
         if (auto p=r.at(4,6)) {

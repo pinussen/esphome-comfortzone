@@ -76,6 +76,7 @@ class EspHomeRS485Interface;
     void set_tx_monitor_pin(int pin) { tx_monitor_pin_ = pin; }
     void set_controller_address(uint32_t address) { controller_address_ = address; }
     void set_zero_byte_idle(bool enabled) { zero_byte_idle_ = enabled; }
+    void set_ex50_circuit_allocation(bool enabled) { ex50_circuit_allocation_ = enabled; }
 
 #ifdef USE_SELECT
     void set_priority_select(ComfortzoneFanSelect *entity) { priority_select_ = entity; entity->set_parent(this); }
@@ -117,6 +118,7 @@ class EspHomeRS485Interface;
     void set_heater_stage_4_starts_sensor(sensor::Sensor *value) { heater_stage_4_starts_ = value; }
     void set_cw_heater_allowed_sensor(sensor::Sensor *value) { cw_heater_allowed_ = value; }
     void set_circulation_pump_setting_sensor(sensor::Sensor *value) { circulation_pump_setting_ = value; }
+    void set_circulation_command_sensor(sensor::Sensor *value) { circulation_command_ = value; }
     void set_hot_water_hysteresis_sensor(sensor::Sensor *value) { hot_water_hysteresis_ = value; }
     void set_fan_low_adjustment_sensor(sensor::Sensor *value) { fan_low_adjustment_ = value; }
     void set_fan_boost_adjustment_sensor(sensor::Sensor *value) { fan_boost_adjustment_ = value; }
@@ -185,6 +187,7 @@ class EspHomeRS485Interface;
     void set_last_pump_event_sensor(text_sensor::TextSensor *value) { last_pump_event_ = value; }
     void set_heater_stages_sensor(text_sensor::TextSensor *value) { heater_stages_ = value; }
     void set_heater_destination_sensor(text_sensor::TextSensor *value) { heater_destination_ = value; }
+    void set_compressor_allocation_sensor(text_sensor::TextSensor *value) { compressor_allocation_ = value; }
     void set_pump_datetime_sensor(text_sensor::TextSensor *value) { pump_datetime_ = value; }
     void set_last_write_result_sensor(text_sensor::TextSensor *value) { last_write_result_ = value; }
     void set_compressor_activity_sensor(text_sensor::TextSensor *compressor_activity);
@@ -256,6 +259,7 @@ class EspHomeRS485Interface;
     void poll_read_probe_();
     uint32_t controller_address_{0x45726963};
     bool zero_byte_idle_{false};
+    bool ex50_circuit_allocation_{false};
     bool raw_uart_debug_{false};
     bool direction_active_{false};
     bool direction_settled_{false};
@@ -304,6 +308,7 @@ class EspHomeRS485Interface;
     sensor::Sensor *heater_stage_4_starts_{nullptr};
     sensor::Sensor *cw_heater_allowed_{nullptr};
     sensor::Sensor *circulation_pump_setting_{nullptr};
+    sensor::Sensor *circulation_command_{nullptr};
     sensor::Sensor *hot_water_hysteresis_{nullptr};
     sensor::Sensor *fan_low_adjustment_{nullptr};
     sensor::Sensor *fan_boost_adjustment_{nullptr};
@@ -386,6 +391,7 @@ class EspHomeRS485Interface;
     text_sensor::TextSensor *last_pump_event_{nullptr};
     text_sensor::TextSensor *heater_stages_{nullptr};
     text_sensor::TextSensor *heater_destination_{nullptr};
+    text_sensor::TextSensor *compressor_allocation_{nullptr};
     text_sensor::TextSensor *pump_datetime_{nullptr};
     text_sensor::TextSensor *last_write_result_{nullptr};
     int last_clock_second_{-1};

@@ -357,6 +357,9 @@ namespace esphome::comfortzone
                                       static_cast<byte>(controller_address_)};
     heatpump_->set_controller_addr(controller_address);
     heatpump_->set_zero_byte_idle(zero_byte_idle_);
+#if HP_PROTOCOL == HP_PROTOCOL_1_7
+    heatpump_->set_ex50_circuit_allocation(ex50_circuit_allocation_);
+#endif
 
     //esp_log_level_set("*", ESP_LOG_DEBUG);
     ESP_LOGI("Main", "Logging is working!");
@@ -727,6 +730,8 @@ namespace esphome::comfortzone
 #endif
 #ifdef USE_SENSOR
     publish_derived_state(heatpump_current_compressor_input_power_, result.input_power);
+    publish_derived_state(circulation_command_, result.circuit_command == ComfortzoneOperating170::NO_COMMAND
+                                              ? NAN : result.circuit_command / 10.0f);
     publish_derived_state(heatpump_current_compressor_heating_input_power_, result.heating_input);
     publish_derived_state(heatpump_current_compressor_water_input_power_, result.water_input);
     publish_derived_state(heating_cop_, result.heating_cop);
@@ -744,6 +749,18 @@ namespace esphome::comfortzone
       if (sensor && (!sensor->has_state() || sensor->state != value)) sensor->publish_state(value);
     };
     if (heater_stages_) changed(heater_stages_, HeaterStageText170(result).text);
+    if (compressor_allocation_) {
+      using Allocation = ComfortzoneOperating170::Allocation;
+      const char *label = std::isfinite(result.input_power) ? "unassigned" : "unknown";
+      switch (result.allocation) {
+        case Allocation::PROFILE: label = result.water_input > 0 ? "profile_hot_water" : "profile_heating"; break;
+        case Allocation::CIRCUIT: label = result.water_input > 0 ? "circuit_hot_water" : "circuit_heating"; break;
+        case Allocation::STOPPED: label = "stopped"; break;
+        case Allocation::CONFLICT: label = "conflict"; break;
+        case Allocation::NONE: break;
+      }
+      changed(compressor_allocation_, label);
+    }
     if (heater_destination_) {
       const auto target = result.heater_destination;
       changed(heater_destination_, target == CZMD_ROOM_HEATING ? "heating" :
@@ -803,6 +820,7 @@ namespace esphome::comfortzone
                   rs485_adapter_->edge_detection_ready() ? "enabled" : "disabled", rx_idle_pin_);
 #if HP_PROTOCOL == HP_PROTOCOL_1_7
     ESP_LOGCONFIG(TAG, "Protocol 170: event journal, defrost and flow diagnostics");
+    ESP_LOGCONFIG(TAG, "EX50 circuit allocation: %s", ex50_circuit_allocation_ ? "enabled" : "disabled");
 #endif
   }
 

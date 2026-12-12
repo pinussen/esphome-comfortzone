@@ -298,6 +298,7 @@ DIAGNOSTICS_170 = {
     'compressor_run_timer': ('s', 0, 'duration'),
     'cw_heater_allowed': ('K', 1, TEMPERATURE_DELTA),
     'circulation_pump_setting': ('%', 1, None),
+    'circulation_command': ('%', 1, None),
     'hot_water_hysteresis': ('K', 1, TEMPERATURE_DELTA),
     'fan_low_adjustment': ('%', 1, None),
     'fan_boost_adjustment': ('%', 1, None),

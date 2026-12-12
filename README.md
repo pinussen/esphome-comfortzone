@@ -48,8 +48,12 @@ Home Assistant. The later 29.1 °C readbacks therefore confirm that HA control
 worked; they are not evidence of the pump reverting the setting.
 Observed normal heating/hot-water profiles provide mode, allocated input
 power and CoP when paired with fresh, complete measurements. Defrost has
-its own indicator. Per-use daily energy excludes intervals with uncertain
-allocation, including defrost and additional heater operation.
+its own indicator. The EX50 package can also allocate compressor electricity
+when the heater runs at the same time. It keeps heater energy separate and
+leaves uncertain intervals unallocated. See [the circuit checks and replay
+results](ENERGI-170.md#ex50-allocation-in-esphome). Set
+`ex50_circuit_allocation: false` under `comfortzone:` in the device YAML
+to use only the status profiles.
 See [PROTOKOLL-170.md](PROTOKOLL-170.md) for evidence and coverage limitations.
 
 ## Reading the EX50 diagnostics
@@ -58,7 +62,9 @@ See [PROTOKOLL-170.md](PROTOKOLL-170.md) for evidence and coverage limitations.
 | --- | --- |
 | Last pump alarm / code / time | Most recent alarm raised in the 30-entry journal. The pump clock supplies the displayed local time. Unknown types retain their hex code. |
 | Last pump event | Newest record including events after an alarm. The two bytes are event kind and type. |
-| Pump event log fresh | Two matching complete reads confirmed the journal within three minutes. A new cursor invalidates the live indication until reconfirmed. |
+| Pump event log fresh | Two complete reads confirmed the journal. All 422 bytes must be reconfirmed at least every three minutes. A new cursor invalidates the live indication until reconfirmed. |
+| Circulation command candidate | Possible control signal in percent. Physical speed and flow remain unverified. |
+| Compressor electricity allocation | Circuit, status profile, stopped, conflict or missing evidence for the split. See the [electricity accounting notes](ENERGI-170.md#ex50-allocation-in-esphome). |
 | Suspected compressor alarm stop | High gas pressure or inverter alarm as newest event, matching stop profile, fireplace off and coherent stopped compressor. An unavailable value means insufficient evidence. |
 | Electric heater only | Positive heater power while the compressor is stopped. This is common during normal defrost and boost. |
 | Electric heater stage mask | A text cross-check against the additional power sensor for the 6 kW EX50. Exclude it from energy sums. |
