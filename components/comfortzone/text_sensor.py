@@ -36,6 +36,7 @@ CONFIG_SCHEMA = cv.Schema(
     }
 )
 CONFIG_SCHEMA = CONFIG_SCHEMA.extend({
+    cv.Optional("defrost_phase"): text_sensor.text_sensor_schema(icon="mdi:snowflake-melt"),
     cv.Optional("raw_status"): text_sensor.text_sensor_schema(icon="mdi:code-braces"),
     cv.Optional("last_alarm"): text_sensor.text_sensor_schema(icon="mdi:alert-outline"),
     cv.Optional("last_alarm_code"): text_sensor.text_sensor_schema(icon="mdi:code-braces"),
@@ -49,6 +50,7 @@ CONFIG_SCHEMA = CONFIG_SCHEMA.extend({
 })
 
 TEXT_SENSORS_INIT = {
+    "defrost_phase": "set_defrost_phase_sensor",
     "last_alarm": "set_last_alarm_sensor",
     "last_alarm_code": "set_last_alarm_code_sensor",
     "last_alarm_time": "set_last_alarm_time_sensor",

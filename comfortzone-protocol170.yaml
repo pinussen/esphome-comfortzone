@@ -5,8 +5,28 @@ comfortzone:
   # Set false in the device YAML for the original status-only allocation.
   ex50_circuit_allocation: true
 
+globals:
+  - id: cz_defrost_count
+    type: uint32_t
+    restore_value: true
+    initial_value: '0'
+
 sensor:
   - platform: comfortzone
+    defrost_threshold:
+      name: "Defrost threshold estimate"
+      entity_category: diagnostic
+      icon: mdi:thermometer-lines
+    defrost_remaining:
+      id: cz_defrost_remaining
+      name: "Defrost time remaining"
+      entity_category: diagnostic
+      icon: mdi:timer-sand
+    defrost_heater_power:
+      id: cz_defrost_heater_power
+      name: "Heater power during defrost"
+      entity_category: diagnostic
+      icon: mdi:heating-coil
     circulation_command:
       name: "Circulation command candidate"
       entity_category: diagnostic
@@ -170,8 +190,57 @@ sensor:
       name: "Electric heater stage 4 starts (candidate)"
       entity_category: diagnostic
       disabled_by_default: true
+  # This is a subset of the existing additional energy counter.
+  - platform: template
+    id: cz_observed_defrost_heater
+    internal: true
+    unit_of_measurement: W
+    update_interval: 1s
+    lambda: |-
+      static esphome::comfortzone::ObservedPower observed;
+      return observed.sample(id(cz_defrost_heater_power).state, esphome::millis());
+  - platform: total_daily_energy
+    name: "Daily heater energy during defrost"
+    power_id: cz_observed_defrost_heater
+    entity_category: diagnostic
+    method: right
+    accuracy_decimals: 1
+    icon: mdi:lightning-bolt
+  - platform: template
+    name: "Defrost starts today"
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    icon: mdi:counter
+    update_interval: 1s
+    lambda: |-
+      static esphome::comfortzone::DefrostStarts starts;
+      const auto now = id(sntp_time).now();
+      const uint32_t day = now.is_valid() ? now.year * 366u + now.day_of_year : 0;
+      const float count = starts.sample(id(cz_defrost_count), day,
+          id(cz_defrost_active).has_state(), id(cz_defrost_active).state);
+      if (count == id(cz_defrost_count_today).state) return {};
+      return count;
+    id: cz_defrost_count_today
+
 text_sensor:
+  - platform: template
+    name: "Defrost estimated end"
+    id: cz_defrost_end
+    entity_category: diagnostic
+    icon: mdi:clock-end
+    update_interval: 1s
+    lambda: |-
+      const auto now = id(sntp_time).now();
+      const float seconds = id(cz_defrost_remaining).state;
+      std::string end = "unknown";
+      if (now.is_valid() && std::isfinite(seconds) && seconds > 0)
+        end = ESPTime::from_epoch_local(now.timestamp + static_cast<int>(seconds)).strftime("%H:%M:%S");
+      if (id(cz_defrost_end).state == end) return {};
+      return end;
   - platform: comfortzone
+    defrost_phase:
+      name: "Defrost phase"
+      entity_category: diagnostic
     compressor_allocation:
       name: "Compressor electricity allocation"
       entity_category: diagnostic

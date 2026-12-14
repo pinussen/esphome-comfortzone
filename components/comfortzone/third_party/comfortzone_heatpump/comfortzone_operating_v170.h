@@ -17,6 +17,8 @@ public:
     static constexpr uint16_t NO_COMMAND = 0xffff;
     enum class Allocation : byte { NONE, STOPPED, PROFILE, CIRCUIT, CONFLICT };
 
+    enum class DefrostPhase : byte { UNKNOWN, INACTIVE, RAMP_DOWN, DEFROST, COUNTDOWN };
+
     struct Result {
         bool status_known = false;
         byte raw_status[5]{};
@@ -24,6 +26,10 @@ public:
         COMFORTZONE_COMPRESSOR_ACTIVITY activity = CZCMP_UNKNOWN;
         bool production_known = false;
         bool defrost_known = false, defrost = false;
+        DefrostPhase defrost_phase = DefrostPhase::UNKNOWN;
+        float defrost_threshold = NAN; // estimated TE7 threshold in degrees C
+        float defrost_remaining = NAN; // only during the confirmed final countdown
+        float defrost_heater_w = NAN;  // simultaneous heater use, not a new load
         bool demand_known = false, heating_demand = false, water_demand = false;
         bool water_compressor_request = false;
         bool cold_weather = false, day_period_known = false, day_period = false;
@@ -45,7 +51,11 @@ public:
     };
 
     // flags, when present, covers all four bytes 01:0013..0016.
-    void status(const byte *bytes, uint32_t now, const byte *flags = nullptr) {
+    void status(const byte *bytes, uint32_t now, const byte *flags = nullptr,
+                const byte *temperatures = nullptr) {
+        // TE3 and TE7 must come from this same status reply.
+        room_ = temperatures ? int16_t(temperatures[0] | (temperatures[1] << 8)) : 0;
+        exhaust_ = temperatures ? int16_t(temperatures[8] | (temperatures[9] << 8)) : 0;
         // Fireplace mode can cause the very same stop profile as an alarm.
         // Require flags from this status reply for the diagnostic.
         flags_known_ = flags != nullptr;
@@ -97,7 +107,12 @@ public:
     }
 
     void power(uint16_t frequency, uint16_t output, uint16_t additional,
-               uint16_t total, uint16_t input, uint32_t now, uint16_t command = NO_COMMAND) {
+               uint16_t total, uint16_t input, uint32_t now, uint16_t command = NO_COMMAND,
+               uint16_t run_timer = NO_COMMAND, uint16_t defrost_timer = NO_COMMAND,
+               uint16_t threshold = NO_COMMAND) {
+        run_timer_ = run_timer;
+        defrost_timer_ = defrost_timer;
+        threshold_ = threshold;
         if (additional != additional_) heater_pair_ = false;
         command_ = command;
         circuit_sample_ = command != NO_COMMAND && settings_ready(now);
@@ -118,6 +133,7 @@ public:
     Result result(uint32_t now, int alarm_code = -1, bool use_circuit = false) const {
         auto r = classify(now, alarm_code);
         if (!power_seen_ || now-power_time_ > MAX_AGE_MS) return r;
+        defrost_diagnostics(r, now);
         if (command_ <= 1000) r.circuit_command = command_;
         if (std::isfinite(r.heating_input))
             r.allocation = input_ == 0 ? Allocation::STOPPED : Allocation::PROFILE;
@@ -161,6 +177,40 @@ private:
     bool settings_ready(uint32_t now) const {
         return heating_setting_.fresh(now) && idle_setting_.fresh(now) && water_setting_.fresh(now);
     }
+    void defrost_diagnostics(Result &r, uint32_t now) const {
+        if (!r.defrost_known || !paired_ || !r.heater_only_known) return;
+        const bool stopped = frequency_ == 0;
+        if (r.defrost && !stopped) return;
+        r.defrost_heater_w = r.defrost ? additional_ : 0;
+        r.defrost_phase = r.defrost ? DefrostPhase::DEFROST : DefrostPhase::INACTIVE;
+        // The 3x transition precedes the 1x/16 interval. A zero run timer
+        // alone cannot distinguish a defrost from another compressor stop.
+        if (!r.defrost && !stopped && run_timer_ == 0 &&
+            (status_[1] == 0x3a || status_[1] == 0x3c || status_[1] == 0x3e) &&
+            defrost_timer_ >= 118 && defrost_timer_ <= 127)
+            r.defrost_phase = DefrostPhase::RAMP_DOWN;
+
+        if (room_ <= 0 || room_ > 500 || exhaust_ < -500 || exhaust_ > 500) return;
+        const int expected = 2 * room_ / 5;
+        // 999 is a sentinel when the exhaust is at or below freezing.
+        // Estimate only inside the observed range of indoor temperatures.
+        if (threshold_ == 999) {
+            if (exhaust_ <= 0 && room_ >= 236 && room_ <= 252)
+                r.defrost_threshold = expected / 10.0f;
+            return;
+        }
+        if (threshold_ == 0 || std::abs(int(threshold_) - expected) > 1) return;
+        r.defrost_threshold = threshold_ / 10.0f;
+        // The timer can remain near 120 for minutes before it starts.
+        // Require headroom below the temperature-dependent initial value.
+        if (!r.defrost || exhaust_ < threshold_ || defrost_timer_ == 0 ||
+            defrost_timer_ > 110 || defrost_timer_ + 2 >= 30000 / room_) return;
+        const uint32_t elapsed = (now - power_time_) / 1000;
+        if (elapsed >= defrost_timer_) return;
+        r.defrost_remaining = defrost_timer_ - elapsed;
+        r.defrost_phase = DefrostPhase::COUNTDOWN;
+    }
+
     Result classify(uint32_t now, int alarm_code) const {
         Result r;
         r.stage_mask_known = outputs_seen_ && now-output_time_ <= MAX_AGE_MS;
@@ -327,6 +377,8 @@ private:
     byte status_[5]{};
     Setting heating_setting_, idle_setting_, water_setting_;
     uint16_t command_ = NO_COMMAND;
+    int16_t room_ = 0, exhaust_ = 0;
+    uint16_t run_timer_ = NO_COMMAND, defrost_timer_ = NO_COMMAND, threshold_ = NO_COMMAND;
     bool circuit_sample_ = false;
     uint16_t frequency_{}, output_{}, additional_{}, total_{}, input_{};
     uint32_t status_time_{}, power_time_{};

@@ -152,6 +152,7 @@ binary_sensor:
     additional_power_enabled:
       name: "Additional power enabled"
     defrost_enabled:
+      id: cz_defrost_active
       name: "Defrost enabled"
     extra_hot_water_setting:
       name: "Extra hot water setting"

@@ -66,6 +66,11 @@ See [PROTOKOLL-170.md](PROTOKOLL-170.md) for evidence and coverage limitations.
 | Circulation command candidate | Possible control signal in percent. Physical speed and flow remain unverified. |
 | Compressor electricity allocation | Circuit, status profile, stopped, conflict or missing evidence for the split. See the [electricity accounting notes](ENERGI-170.md#ex50-allocation-in-esphome). |
 | Suspected compressor alarm stop | High gas pressure or inverter alarm as newest event, matching stop profile, fireplace off and coherent stopped compressor. An unavailable value means insufficient evidence. |
+| Defrost phase | EX50 diagnostic values are `inactive`, `ramp_down` (probable preparation), `defrost`, `countdown`, or `unknown`. Use the separate Defrost enabled flag for the actual status. |
+| Defrost threshold estimate | Estimated TE7 threshold in °C. With a 999 sentinel and nonpositive TE7, use the TE3 estimate only within the observed 23.6–25.2 °C range. |
+| Defrost time remaining / Defrost estimated end | Only during the final, confirmed 1–110 seconds. The estimated local time needs SNTP. Outside the countdown these are unknown. The compressor may restart later. |
+| Defrost starts today | Observed off-to-on transitions since local midnight. A restart during an active cycle or a gap can miss a start. |
+| Heater power during defrost / Daily heater energy during defrost | Watts and observed Wh while defrost status is active. Already included in the heater total. Do not add these to the Energy dashboard total or interpret them as avoidable consumption. |
 | Electric heater only | Positive heater power while the compressor is stopped. This is common during normal defrost and boost. |
 | Electric heater stage mask | A text cross-check against the additional power sensor for the 6 kW EX50. Exclude it from energy sums. |
 | Electric heater destination estimate | `heating`, `hot_water`, `off` or `unknown`. Active estimates require agreement between the output word, water demand and power. This leaves the electrical totals unchanged. |
@@ -252,6 +257,7 @@ python3 tests/run_host_tests.py --fastcrc /path/to/FastCRC --protocol 180
 python3 -m unittest discover -s tests -p 'test_*.py'
 python3 pcap_decode_v170.py capture.pcap --output decoded.json
 python3 diagnostics_v170.py first.pcap second.pcap > checks.json
+python3 defrost_v170.py first.pcap second.pcap > defrost.json
 ```
 
 The host runner supports protocols 160/170/180/221/250 and optional PCAP paths.

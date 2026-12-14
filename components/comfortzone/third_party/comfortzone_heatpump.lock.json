@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/pinussen/comfortzone_heatpump",
-  "commit": "81476b69617d596e846b8a7a17f9d5c34d1205a1",
+  "commit": "a6e7c8d573222081270beff666bcde0f1a1c19da",
   "sha256": {
     "LICENSE": "589ed823e9a84c56feb95ac58e7cf384626b9cbf4fda2a907bc36e103de1bad2",
     "README.txt": "e3b40cd8b81c9ae9e6ffaa62901e462cf11b47a41e3279b08dc1095f1bc0b13f",
@@ -12,12 +12,12 @@
     "comfortzone_decoder.h": "4b6d2f99c36a2b5c5287c06a3d9e08c6cb038926f986f05581644175f7c77c85",
     "comfortzone_decoder_basic.cpp": "41bb7d01dc4aa7345611de6f350ca51a6da0f8d616ef2426e6f004cda216f538",
     "comfortzone_decoder_status.cpp": "3a62ecee890142231bd24cdab469582f8fa08667a3107770f54f45eee97a765c",
-    "comfortzone_decoder_v170.cpp": "86e80cec76c4da8c4f2c55c4457070d835600717e7681338ddcfe76a7f8848f1",
+    "comfortzone_decoder_v170.cpp": "8571f05d8aa3cdca78063454692b41ec3b1eb40ba0d32ab17c8c7abdef3e917f",
     "comfortzone_events_v170.h": "d5f237dc7311a29c16e039fa08ece34815bd8a184f0daf7e338761f59351ee05",
     "comfortzone_frame.h": "2d6b3737b501c00a90b2371c1c2a5ad226222719279cc08436a3e4f08ac87e20",
     "comfortzone_heatpump.cpp": "e5e2d46cf47959aa2ec275cae9572950023f1a583b6e4f1dd6057708f1120153",
     "comfortzone_heatpump.h": "574ab3a984f833592bff9d5c194a60ac94c28e5a91d160b53535ec92d2f2ff0e",
-    "comfortzone_operating_v170.h": "7d7379de7be1da2651e5dc8a9c696fd27db80de2cbd4f986a874da85ca4de792",
+    "comfortzone_operating_v170.h": "20d4410c216da3b013824c56ee8203f06aced4d9b1fc47131591fc12a91ddb1e",
     "comfortzone_registers_v170.h": "7bd3fb9baa01663ed947477040a3d6e8b464e0b13f6c0d0d331dbcb095c41a5c",
     "comfortzone_status.h": "a3f4c0801ea5ceab5415c894e4ddd13587dc0eeda4a9020ebe5937f6538b2a9d",
     "comfortzone_tools.h": "c8d827acc4ece7fc7f6b3a92267adc5d77008d295ec3c8fa796d0575c89edc56",

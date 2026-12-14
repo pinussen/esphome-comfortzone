@@ -730,6 +730,9 @@ namespace esphome::comfortzone
 #endif
 #ifdef USE_SENSOR
     publish_derived_state(heatpump_current_compressor_input_power_, result.input_power);
+    publish_derived_state(defrost_threshold_, result.defrost_threshold);
+    publish_derived_state(defrost_remaining_, result.defrost_remaining);
+    publish_derived_state(defrost_heater_power_, result.defrost_heater_w);
     publish_derived_state(circulation_command_, result.circuit_command == ComfortzoneOperating170::NO_COMMAND
                                               ? NAN : result.circuit_command / 10.0f);
     publish_derived_state(heatpump_current_compressor_heating_input_power_, result.heating_input);
@@ -748,6 +751,18 @@ namespace esphome::comfortzone
     auto changed = [](text_sensor::TextSensor *sensor, const char *value) {
       if (sensor && (!sensor->has_state() || sensor->state != value)) sensor->publish_state(value);
     };
+    if (defrost_phase_) {
+      using Phase = ComfortzoneOperating170::DefrostPhase;
+      const char *phase = "unknown";
+      switch (result.defrost_phase) {
+        case Phase::INACTIVE: phase = "inactive"; break;
+        case Phase::RAMP_DOWN: phase = "ramp_down"; break;
+        case Phase::DEFROST: phase = "defrost"; break;
+        case Phase::COUNTDOWN: phase = "countdown"; break;
+        case Phase::UNKNOWN: break;
+      }
+      changed(defrost_phase_, phase);
+    }
     if (heater_stages_) changed(heater_stages_, HeaterStageText170(result).text);
     if (compressor_allocation_) {
       using Allocation = ComfortzoneOperating170::Allocation;

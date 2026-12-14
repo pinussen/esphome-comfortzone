@@ -1140,3 +1140,82 @@ samma tryck vid samma temperatur i samtliga 150 087 prov. Det är
 förenligt med en beräkning eller en tabell. Två oberoende givare är
 inte bekräftade. Använd därför larmloggen för att identifiera ett
 trycklarm. En tröskel på detta uppskattade tryck har inte verifierats.
+
+### Slutet på avfrostningen i EX50, 2026-12-14
+
+I bank 01 verkar två intilliggande U16 LE-fält beskriva slutet av
+avfrostningen. Tolkningen bygger på den här pumpens trafik. Den är
+ännu en hypotes. [Analysverktyget](defrost_v170.py) använder bara
+inspelade svar. Temperaturerna nedan är råvärden i tiondels grader.
+
+* `033b` ser ut att ange en gräns för avluftstemperaturen TE7. När TE7
+  är högst noll ser vi vanligen 999. Sambandet mellan 999 och TE7 ≤ 0
+  hade 18 avvikelser i 124 934 par. Bland de övriga registervärdena
+  (alla utom 999) stämde `(2 × TE3) // 5` i 84 603 av 84 613 par.
+  TE3 är inomhusgivaren. Heltalsdivision avrundar nedåt.
+* `0339` kan bli positivt redan under nedvarvning. Under avfrostning
+  med TE7 under den beräknade gränsen låg det på `30000 // TE3` eller
+  en sekund lägre i 14 567 av 14 567 par. Ett sådant värde kan ligga
+  kvar i flera minuter.
+* När TE7 når gränsen verkar nedräkningen börja. Vid 24,2 °C på TE3
+  ger modellen 9,6 °C och 123 sekunder. Vid första passagen i de
+  undersökta förloppen låg TE3 mellan 23,6 och 25,2 °C. Underlaget
+  säger därför lite om andra inomhustemperaturer.
+
+Vi kontrollerade CRC, höll isär filer och ändpunkter och jämförde
+register med närmaste status inom mindre än två sekunder. Statusen
+kommer från `0017–001b` enligt avsnittet om drift ovan. Ett komplett
+förlopp kräver känd inaktiv status på båda sidor, känd status hela
+vägen och högst 45 sekunder mellan statusproven. För prognosen tog vi
+första avläsningen i spannet 1–110 sekunder för att undvika de små
+variationerna kring startvärdet. Samtliga 3 615 sådana avläsningar
+med närliggande status hörde till avfrostning.
+
+Slutintervallet sträcker sig från sista aktiva till första inaktiva
+statusprov. Dess medianbredd var 7,0 sekunder. Vi adderade det avlästa
+antalet sekunder till svarstiden och fick ett beräknat slut med
+103–110 sekunders framförhållning. Tabellen visar antalet träffar.
+För temperaturmodellerna prövade vi om beräknat slut minus föreslagen
+tid låg mellan de två prov som omsluter första gränspassagen, med en
+sekunds marginal. Referensen för dessa modeller är alltså timerns
+prognos. De två första resultatkolumnerna jämför den med statusen.
+
+| Inspelning 2026 | Förlopp | Inom slutintervallet | Med ±1 s | TE3-modell | TE7 ≥ 10 °C + 120 s | TE7 > 10 °C + 120 s |
+|---|---:|---:|---:|---:|---:|---:|
+| 28 okt–4 nov | 94 | 85 | 94 | 94 | 87 | 75 |
+| 28 nov–5 dec | 104 | 94 | 104 | 104 | 88 | 67 |
+| 26–27 okt, separat kontroll | 12 | 11 | 12 | 12 | 12 | 12 |
+| 28 okt, separat kontroll | 3 | 2 | 3 | 3 | 2 | 3 |
+| **Totalt** | **213** | **192** | **213** | **213** | **189** | **157** |
+
+De 15 separata förloppen är också förenliga med en fast tid efter
+TE7 > 10 °C. Veckoinspelningarna ger starkare stöd för TE3-modellen.
+Vi kan inte ange sluttiden med en sekunds precision utifrån glesa
+avläsningar. När kompressorn startar igen är en separat fråga.
+
+Kör från projektroten med de fyra filerna var för sig i samma kommando.
+Den kortare filen från `comfortzone-status-20261027` överlappar den
+första inspelningen och ingår därför inte.
+
+```sh
+python3 defrost_v170.py \
+  ~/comfortzone-passive-20261026-bounded/capture.pcap \
+  ~/comfortzone-long-20261028-001251/data/capture.pcap \
+  ~/comfortzone-week-20261028-205459/data/capture.pcap \
+  ~/comfortzone-kallprofiler-20261128/capture.pcap
+```
+
+### Kontroller i ESPHome
+
+Vid återspelning av samma fyra filer med en sekunds mätintervall
+registrerade C++-koden 217 starter. I den sista filen följdes fyra
+starter av luckor på 99–3 253 sekunder i statusserien. De räknas vid
+start men ingår inte i de 213 kompletta förloppen ovan. För de båda
+veckorna blev elpatronens observerade energi under avfrostning
+2 676 respektive 2 765 Wh. Detta ingår redan i registrerad tillsatsel.
+
+Fasen `ramp_down` är en indikation på möjlig avfrostning. Den kräver
+statusbyte två i `3a/3c/3e`, kompressor i drift, noll i `032f` och
+118–127 i `0339`. Under återspelningen syntes den 155 gånger.
+Den fångar bara en del av starterna. Använd driftflaggan för att
+avgöra om avfrostning pågår.

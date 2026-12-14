@@ -119,6 +119,9 @@ class EspHomeRS485Interface;
     void set_cw_heater_allowed_sensor(sensor::Sensor *value) { cw_heater_allowed_ = value; }
     void set_circulation_pump_setting_sensor(sensor::Sensor *value) { circulation_pump_setting_ = value; }
     void set_circulation_command_sensor(sensor::Sensor *value) { circulation_command_ = value; }
+    void set_defrost_heater_power_sensor(sensor::Sensor *value) { defrost_heater_power_ = value; }
+    void set_defrost_remaining_sensor(sensor::Sensor *value) { defrost_remaining_ = value; }
+    void set_defrost_threshold_sensor(sensor::Sensor *value) { defrost_threshold_ = value; }
     void set_hot_water_hysteresis_sensor(sensor::Sensor *value) { hot_water_hysteresis_ = value; }
     void set_fan_low_adjustment_sensor(sensor::Sensor *value) { fan_low_adjustment_ = value; }
     void set_fan_boost_adjustment_sensor(sensor::Sensor *value) { fan_boost_adjustment_ = value; }
@@ -187,6 +190,7 @@ class EspHomeRS485Interface;
     void set_last_pump_event_sensor(text_sensor::TextSensor *value) { last_pump_event_ = value; }
     void set_heater_stages_sensor(text_sensor::TextSensor *value) { heater_stages_ = value; }
     void set_heater_destination_sensor(text_sensor::TextSensor *value) { heater_destination_ = value; }
+    void set_defrost_phase_sensor(text_sensor::TextSensor *value) { defrost_phase_ = value; }
     void set_compressor_allocation_sensor(text_sensor::TextSensor *value) { compressor_allocation_ = value; }
     void set_pump_datetime_sensor(text_sensor::TextSensor *value) { pump_datetime_ = value; }
     void set_last_write_result_sensor(text_sensor::TextSensor *value) { last_write_result_ = value; }
@@ -309,6 +313,9 @@ class EspHomeRS485Interface;
     sensor::Sensor *cw_heater_allowed_{nullptr};
     sensor::Sensor *circulation_pump_setting_{nullptr};
     sensor::Sensor *circulation_command_{nullptr};
+    sensor::Sensor *defrost_heater_power_{nullptr};
+    sensor::Sensor *defrost_remaining_{nullptr};
+    sensor::Sensor *defrost_threshold_{nullptr};
     sensor::Sensor *hot_water_hysteresis_{nullptr};
     sensor::Sensor *fan_low_adjustment_{nullptr};
     sensor::Sensor *fan_boost_adjustment_{nullptr};
@@ -391,6 +398,7 @@ class EspHomeRS485Interface;
     text_sensor::TextSensor *last_pump_event_{nullptr};
     text_sensor::TextSensor *heater_stages_{nullptr};
     text_sensor::TextSensor *heater_destination_{nullptr};
+    text_sensor::TextSensor *defrost_phase_{nullptr};
     text_sensor::TextSensor *compressor_allocation_{nullptr};
     text_sensor::TextSensor *pump_datetime_{nullptr};
     text_sensor::TextSensor *last_write_result_{nullptr};

@@ -21,6 +21,24 @@ int main(int argc, char **argv) {
   test_clock_sync();
   test_alarm_text();
   {
+    using esphome::comfortzone::DefrostStarts;
+    uint32_t saved = 0;
+    DefrostStarts starts;
+    assert(std::isnan(starts.sample(saved, 0, true, true)));
+    assert(starts.sample(saved, 42, true, true) == 0); // boot during defrost
+    assert(starts.sample(saved, 42, true, false) == 0);
+    assert(starts.sample(saved, 42, true, true) == 1);
+    assert(starts.sample(saved, 42, true, true) == 1);
+    assert(starts.sample(saved, 42, true, false) == 1);
+    assert(starts.sample(saved, 42, false, false) == 1);
+    assert(starts.sample(saved, 42, true, true) == 1); // unobserved transition
+    DefrostStarts restarted;
+    assert(restarted.sample(saved, 42, true, true) == 1);
+    assert(restarted.sample(saved, 43, true, true) == 0);
+    assert(restarted.sample(saved, 43, true, false) == 0);
+    assert(restarted.sample(saved, 43, true, true) == 1);
+  }
+  {
     esphome::comfortzone::ObservedPower power;
     assert(power.sample(NAN,0)==0);
     assert(power.sample(800,1000)==0); // no backfill before the first valid observation

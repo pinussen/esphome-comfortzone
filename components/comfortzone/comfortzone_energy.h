@@ -18,4 +18,22 @@ class ObservedPower {
   bool previous_valid_{false};
   uint32_t previous_time_{0};
 };
+
+// Count observed off-to-on transitions, never the first value after boot or
+// a missing observation. Store the local date and count in one preference.
+class DefrostStarts {
+ public:
+  float sample(uint32_t &saved, uint32_t day, bool known, bool active) {
+    if (!day) {
+      armed_ = false;
+      return NAN;
+    }
+    if ((saved >> 10) != day) saved = day << 10;
+    if (known && active && armed_ && (saved & 1023) < 1023) ++saved;
+    armed_ = known && !active;
+    return saved & 1023;
+  }
+ private:
+  bool armed_{false};
+};
 }}

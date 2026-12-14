@@ -75,7 +75,8 @@ bool czdec::decode_v170_ranges(comfortzone_heatpump *hp, CZ_PACKET_HEADER *frame
             s.extra_hot_water_setting = (get_uint16(flags) & 1) != 0;
             hp->extra_water_read_time_ = now;
         }
-        if (const auto status = r.at(0x17, 5)) hp->operating_170_.status(status, now, r.at(0x13, 4));
+        if (const auto status = r.at(0x17, 5))
+            hp->operating_170_.status(status, now, r.at(0x13, 4), r.at(0x38, 10));
         if (const auto outputs = r.at(0x145, 2)) hp->operating_170_.outputs(get_uint16(outputs), now);
         // Both must have passed the schema bounds in this exact reply.
         if (got_flow && got_correction)
@@ -84,10 +85,15 @@ bool czdec::decode_v170_ranges(comfortzone_heatpump *hp, CZ_PACKET_HEADER *frame
         // do not combine a partial reply with previously cached scalar values.
         if (const auto power = r.at(0x2e9, 0x323-0x2e9)) {
             const auto command = r.at(0x2c9, 2);
+            const auto run = r.at(0x32f, 2);
+            const auto melt = r.at(0x339, 4);
             hp->operating_170_.power(get_uint16(power), get_uint16(power+0x313-0x2e9),
                 get_uint16(power+0x315-0x2e9), get_uint16(power+0x319-0x2e9),
                 get_uint16(power+0x321-0x2e9), now,
-                command ? get_uint16(command) : ComfortzoneOperating170::NO_COMMAND);
+                command ? get_uint16(command) : ComfortzoneOperating170::NO_COMMAND,
+                run ? get_uint16(run) : ComfortzoneOperating170::NO_COMMAND,
+                melt ? get_uint16(melt) : ComfortzoneOperating170::NO_COMMAND,
+                melt ? get_uint16(melt+2) : ComfortzoneOperating170::NO_COMMAND);
         }
         // Both the short six-byte clock and larger temperature snapshots.
         if (auto p=r.at(4,6)) {

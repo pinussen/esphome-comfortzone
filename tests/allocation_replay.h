@@ -23,7 +23,12 @@ struct AllocationReplay {
       return (total_ws - heat_ws - water_ws) / 3600000.;
     }
   } profile, circuit;
-  Observer input;
+  Observer input, defrost_heater;
+  esphome::comfortzone::DefrostStarts starts;
+  uint32_t saved = 0;
+  bool countdown = false, ramp = false;
+  unsigned countdowns = 0, ramps = 0;
+  double defrost_ws = 0;
   double total_ws = 0;
   unsigned conflicts = 0, circuit_s = 0;
   bool started = false;
@@ -53,6 +58,25 @@ struct AllocationReplay {
         assert(std::isnan(next.heating_input) && std::isnan(next.water_input));
         ++conflicts;
       }
+      using Phase = Op::DefrostPhase;
+      starts.sample(saved, 1, next.defrost_known, next.defrost);
+      if (next.defrost_known && !next.defrost) countdown = false;
+      if (next.defrost) ramp = false;
+      if (next.defrost_phase == Phase::RAMP_DOWN) {
+        assert(next.defrost_known && !next.defrost);
+        if (!ramp) ++ramps;
+        ramp = true;
+      }
+      if (std::isfinite(next.defrost_remaining)) {
+        assert(next.defrost && next.defrost_phase == Phase::COUNTDOWN);
+        assert(next.defrost_remaining > 0 && next.defrost_remaining <= 110);
+        assert(std::isfinite(next.defrost_threshold));
+        if (!countdown) ++countdowns;
+        countdown = true;
+      }
+      if (next.defrost_heater_w > 0)
+        assert(next.defrost && next.heater_only && next.defrost_heater_w <= 6000);
+      defrost_ws += defrost_heater.sample(next.defrost_heater_w, tick);
       total_ws += input.sample(next.input_power, tick);
       profile.add(prev,tick);
       circuit.add(next,tick);
@@ -62,6 +86,8 @@ struct AllocationReplay {
   }
   void report() const {
     assert(profile.unassigned(total_ws) >= 0 && circuit.unassigned(total_ws) >= 0);
+    std::cout << "Defrost starts=" << (saved & 1023) << ", ramps=" << ramps
+              << ", countdowns=" << countdowns << ", simultaneous heater Wh=" << defrost_ws/3600. << "\n";
     std::cout << "Compressor kWh: total=" << total_ws/3600000.
               << ", unassigned profile=" << profile.unassigned(total_ws)
               << ", unassigned circuit=" << circuit.unassigned(total_ws)
