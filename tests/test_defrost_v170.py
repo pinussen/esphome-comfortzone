@@ -17,6 +17,24 @@ def timer(seconds, threshold=96, **kwargs):
 
 
 class DefrostTest(unittest.TestCase):
+    def test_ramp_requires_paired_power_and_continuous_status(self):
+        transition = reply(1, 0x17, bytes.fromhex('28 3a 00 00 10'))
+        data = bytearray(0x33d - 0x2e9)
+        for addr, value in [(0x2e9, 300), (0x313, 2100), (0x321, 750), (0x339, 125)]:
+            struct.pack_into('<H', data, addr-0x2e9, value)
+        power = reply(1, 0x2e9, data)
+        samples = [(1, power), (2, transition), (8, transition), (9, power)]
+        result, = audit(samples + [(24, status(True))])
+        self.assertEqual(result['ramp'], dict(observed_starts=1, warned_starts=1,
+                                              unmatched_samples=0, leads_s=[22]))
+        for t, frame in [(16, reply(1, 0x17, bytes.fromhex('28 1a 00 00 10'))),
+                         (60, status(False))]:
+            result, = audit(samples + [(t, frame), (t+7, status(True))])
+            self.assertEqual(result['ramp']['unmatched_samples'], 2)
+            self.assertEqual(result['ramp']['warned_starts'], 0)
+        result, = audit([(1, transition), (3, power), (10, timer(125)), (20, status(True))])
+        self.assertEqual(result['ramp']['warned_starts'], 0)
+
     def test_forecast_uses_first_low_timer_and_independent_status(self):
         frames = [(0, status(False)), (5, status(True, exhaust=95)), (6, timer(125)),
                   (10, status(True, exhaust=96)), (11, timer(121)), (22, timer(110)),

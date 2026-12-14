@@ -1219,3 +1219,14 @@ statusbyte två i `3a/3c/3e`, kompressor i drift, noll i `032f` och
 118–127 i `0339`. Under återspelningen syntes den 155 gånger.
 Den fångar bara en del av starterna. Använd driftflaggan för att
 avgöra om avfrostning pågår.
+
+`defrost_v170.py` gör en separat kontroll av förvarningen. Den parar
+status och effekt inom mindre än två sekunder och mäter från det senare
+svaret till första aktiva statusprov. Den första indikationen för varje
+start räknas en gång. Inom 90 sekunder och med sammanhängande känd
+status kunde vi koppla 154 av 217 starter till en förvarning (4, 2, 65
+och 83 i filordning). Medianen var 31,4 sekunder och spannet 2,4–88,4.
+Två ytterligare mätpar avsåg samma övergång i oktober. Där följdes
+`28 3a 00 00 10` av okänd status `28 1a 00 00 10` före aktiv status
+`28 1a 00 00 16`. Vi har därför behållit den okända statusen och
+uteslutit den övergången ur tidsstatistiken.

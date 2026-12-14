@@ -21,12 +21,14 @@ class Status(NamedTuple):
     active: bool | None
     room: int | None  # TE3 and TE7 in tenths of a degree
     exhaust: int | None
+    transition: bool = False
 
 
 class Timer(NamedTuple):
     time: float
     seconds: int
     threshold: int
+    ramp_power: bool = False
 
 
 def complete_runs(status):
@@ -46,7 +48,7 @@ def complete_runs(status):
 
 def paired_counts(status, timers):
     counts = Counter()
-    for t, seconds, threshold in timers:
+    for t, seconds, threshold, _ in timers:
         i = bisect_left(status, (t,))
         close = status[max(0, i-1):i+1]
         if not close:
@@ -68,6 +70,36 @@ def paired_counts(status, timers):
             counts['plateau_samples'] += 1
             counts['plateau_matches'] += 30000 // s.room - seconds in (0, 1)
     return dict(counts)
+
+
+def ramp_check(status, timers):
+    """Compare the first indication with the next observed off-to-on edge."""
+    starts = [i for i in range(1, len(status)) if status[i].active and
+              status[i-1].active is False and 0 < status[i].time - status[i-1].time <= MAX_GAP]
+    leads = {}
+    unmatched = 0
+    for sample in timers:
+        if not sample.ramp_power or not 118 <= sample.seconds <= 127 or not status:
+            continue
+        t = sample.time
+        i = bisect_left(status, (t,))
+        j = min(range(max(0, i-1), min(i+1, len(status))), key=lambda k: abs(status[k].time-t))
+        s = status[j]
+        if not s.transition or s.active is not False or abs(s.time-t) >= 2:
+            continue
+        # Both packets must be available before a warning is possible.
+        warning = max(t, s.time)
+        k = bisect_left(starts, j+1)
+        if k < len(starts):
+            edge = starts[k]
+            lead = status[edge].time - warning
+            if 0 < lead <= 90 and all(status[n].active is False and
+                    0 < status[n+1].time-status[n].time <= MAX_GAP for n in range(j, edge)):
+                leads.setdefault(edge, round(lead, 3))
+                continue
+        unmatched += 1
+    return dict(observed_starts=len(starts), warned_starts=len(leads),
+                unmatched_samples=unmatched, leads_s=list(leads.values()))
 
 
 def crossing(samples, condition):
@@ -118,15 +150,21 @@ def audit(stream):
             continue
         f = Frame(t, raw)
         status, timers = groups[f.device, raw[:4].hex()]
-        if f.read(0x17, 5):
+        if flags := f.read(0x17, 5):
             room = exhaust = None
             if data := f.read(0x38, 10):
                 room, exhaust = struct.unpack('<h6xh', data)
                 if not (0 < room <= 500 and -500 <= exhaust <= 500):
                     room = exhaust = None
-            status.append(Status(t, decode_flags(f).get('defrost'), room, exhaust))
+            status.append(Status(t, decode_flags(f).get('defrost'), room, exhaust,
+                                 flags[1] in (0x3a, 0x3c, 0x3e)))
         if data := f.read(0x339, 4):
-            timers.append(Timer(t, *struct.unpack('<HH', data)))
+            ramp = False
+            if f.read(0x2e9, 0x331-0x2e9):
+                hz10, output, power, run = (int.from_bytes(f.read(a, 2), 'little')
+                                            for a in (0x2e9, 0x313, 0x321, 0x32f))
+                ramp = run == 0 and 0 < hz10 <= 1000 and output > 0 and power > 0
+            timers.append(Timer(t, *struct.unpack('<HH', data), ramp))
     reports = []
     for (device, recipient), (status, timers) in sorted(groups.items()):
         status.sort(key=lambda x: x.time)
@@ -138,6 +176,7 @@ def audit(stream):
             seen = [row[key] for row in events if key in row]
             checks[key] = dict(matches=sum(seen), tested=len(seen))
         reports.append(dict(device=device, recipient=recipient, pairs=paired_counts(status, timers),
+                            ramp=ramp_check(status, timers),
                             complete_runs=len(events), checks=checks, events=events))
     return reports
 
