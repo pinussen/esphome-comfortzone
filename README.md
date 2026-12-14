@@ -67,6 +67,7 @@ See [PROTOKOLL-170.md](PROTOKOLL-170.md) for evidence and coverage limitations.
 | Compressor electricity allocation | Circuit, status profile, stopped, conflict or missing evidence for the split. See the [electricity accounting notes](ENERGI-170.md#ex50-allocation-in-esphome). |
 | Suspected compressor alarm stop | High gas pressure or inverter alarm as newest event, matching stop profile, fireplace off and coherent stopped compressor. An unavailable value means insufficient evidence. |
 | Defrost phase | EX50 diagnostic values are `inactive`, `ramp_down` (probable preparation), `defrost`, `countdown`, or `unknown`. Use the separate Defrost enabled flag for the actual status. |
+| EX50 defrost start estimate | Optional [Home Assistant template](home-assistant-dashboard/ex50-defrost-outlook.yaml). Enable Compressor run timer and adapt the entity IDs. The estimate uses the last five minutes of the run timer and a frequency-dependent delay when TE7 is at or below −5 °C. For display only. |
 | Defrost threshold estimate | Estimated TE7 threshold in °C. With a 999 sentinel and nonpositive TE7, use the TE3 estimate only within the observed 23.6–25.2 °C range. |
 | Defrost time remaining / Defrost estimated end | Only during the final, confirmed 1–110 seconds. The estimated local time needs SNTP. Outside the countdown these are unknown. The compressor may restart later. |
 | Defrost starts today | Observed off-to-on transitions since local midnight. A restart during an active cycle or a gap can miss a start. |

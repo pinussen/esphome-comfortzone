@@ -1,7 +1,7 @@
 import struct
 import unittest
 
-from defrost_v170 import Status, Timer, audit, complete_runs, evaluate, paired_counts
+from defrost_v170 import Status, Timer, audit, complete_runs, early_check, evaluate, paired_counts
 from test_register_coverage import reply
 
 
@@ -17,6 +17,26 @@ def timer(seconds, threshold=96, **kwargs):
 
 
 class DefrostTest(unittest.TestCase):
+    def test_outlook_only_uses_prior_samples_and_first_warning(self):
+        samples = [Status(t, t == 80, 240, -50) for t in (0, 30, 60, 80)]
+        power = [(5, 15, 510, 2100, 900), (10, 10, 290, 2100, 900)]
+        result, = early_check(samples, power)
+        self.assertEqual(result['forecast_s'], 75)
+        self.assertEqual(result['error_s'], 0)
+        self.assertEqual(result['fixed_error_s'], -25)
+        self.assertEqual(early_check(samples[1:], power), [])
+        self.assertEqual(early_check([Status(0, False, 240, -49)] + samples[1:], power), [])
+        self.assertEqual(early_check(samples, [(1, 0, 510, 2100, 900),
+                                               (2, 301, 510, 2100, 900),
+                                               (3, 300, 510, 2100, 0)]), [])
+
+    def test_outlook_distinguishes_misses_from_missing_followup(self):
+        samples = [Status(t, False, 240, -90) for t in range(0, 181, 30)]
+        power = [(5, 15, 510, 2100, 900)]
+        for missing in (samples[:3], samples[0:1]+samples[2:]):
+            self.assertEqual(early_check(missing, power)[0]['outcome'], 'interrupted')
+        self.assertEqual(early_check(samples, power)[0]['outcome'], 'miss')
+
     def test_ramp_requires_paired_power_and_continuous_status(self):
         transition = reply(1, 0x17, bytes.fromhex('28 3a 00 00 10'))
         data = bytearray(0x33d - 0x2e9)

@@ -1230,3 +1230,43 @@ Två ytterligare mätpar avsåg samma övergång i oktober. Där följdes
 `28 3a 00 00 10` av okänd status `28 1a 00 00 10` före aktiv status
 `28 1a 00 00 16`. Vi har därför behållit den okända statusen och
 uteslutit den övergången ur tidsstatistiken.
+
+### Tidig prognos för avfrostningsstart
+
+Vi kan använda gångtidsräknaren `01:032f` tillsammans med kompressorns
+frekvens för att uppskatta när en avfrostning kan börja. Det här är
+en empirisk modell för vår EX50. Vi har valt villkoren efter att ha
+studerat samma fyra inspelningar som används för jämförelsen.
+
+I [HA-mallen](home-assistant-dashboard/ex50-defrost-outlook.yaml) visas
+prognosen när pumpen har positiv frekvens och effekt, avfrostningen är
+inaktiv, TE7 är högst −5 °C och räknaren står på 1–300 sekunder.
+Tillägget för nedvarvning i sekunder är `(Hz − 27) × 2,5`, begränsat
+till 10–85 sekunder. Exempelvis ger 51 Hz och 270 sekunder kvar på
+räknaren en prognos på 330 sekunder. HA tar hänsyn till mätvärdets
+ålder vid omräkning och visar okänt utanför prognosfönstret. När
+räknaren når noll kan fasen `ramp_down` ge fortsatt vägledning.
+
+`early` i [analysverktyget](defrost_v170.py) använder första matchande
+effektsvar och närmast föregående status inom 45 sekunder. En ny prognos
+kräver att räknaren först varit över 300 igen. Vi jämför med första
+aktiva statusprovet. Utvärderingen avbryts vid okänd status, lucka
+över 45 sekunder eller filslut innan utfallet är känt. Vi räknar en
+miss om ingen aktiv status har setts när vi passerar räknarens tid
+plus 120 sekunder med sammanhängande mätning.
+
+| Inspelning | Observerade starter | Prognoser | Avbrutna | Bedömbara | Inom 30 s |
+|---|---:|---:|---:|---:|---:|
+| 26–27 okt | 12 | 8 | 3 | 5 | 4 |
+| 28 okt | 3 | 3 | 0 | 3 | 3 |
+| 28 okt–4 nov | 94 | 85 | 23 | 62 | 56 |
+| 28 nov–5 dec | 108 | 100 | 19 | 81 | 80 |
+| Totalt | 217 | 196 | 45 | 151 | 143 |
+
+För de 151 bedömbara prognoserna var framförhållningen i median
+329 sekunder. Alla följdes av avfrostning inom utvärderingsfönstret.
+Medianen av absolutfelet var 4,7 sekunder och största felet 67,7
+sekunder. Med ett fast tillägg på 35 sekunder blev medianen 17,1
+sekunder och 131 hamnade inom 30 sekunder. Glesa statusprov begränsar
+tidsupplösningen. Fler inspelningar behövs för en oberoende kontroll.
+Använd prognosen endast för visning.

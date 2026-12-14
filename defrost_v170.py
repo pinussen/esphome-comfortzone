@@ -102,6 +102,46 @@ def ramp_check(status, timers):
                 unmatched_samples=unmatched, leads_s=list(leads.values()))
 
 
+def early_check(status, power_samples):
+    """Issue a single five-minute outlook using only data received so far.
+
+    Compare with the first observed active status. Keep interrupted traces
+    separate even if an active sample eventually appears after the gap.
+    """
+    results = []
+    armed = True
+    for t, run, hz10, output, power in sorted(power_samples):
+        if run > 300 and run <= 3000:
+            armed = True
+        if not (armed and 0 < run <= 300 and 0 < hz10 <= 1000 and output and power):
+            continue
+        i = bisect_left(status, (t,)) - 1
+        if i < 0:
+            continue
+        s = status[i]
+        if s.active is not False or s.exhaust is None or s.exhaust > -50 or t-s.time > MAX_GAP:
+            continue
+        armed = False
+        delay = min(85, max(10, (hz10-270)/4))
+        forecast = run + delay
+        row = dict(run_s=run, hz=hz10/10, forecast_s=forecast, outcome='interrupted')
+        results.append(row)
+        for j in range(i+1, len(status)):
+            nxt = status[j]
+            if nxt.active is None or not 0 < nxt.time-status[j-1].time <= MAX_GAP:
+                break
+            lead = nxt.time-t
+            if lead > run + 120:
+                row['outcome'] = 'miss'
+                break
+            if nxt.active:
+                row.update(outcome='start', observed_s=round(lead, 3),
+                           error_s=round(forecast-lead, 3),
+                           fixed_error_s=round(run+35-lead, 3))
+                break
+    return results
+
+
 def crossing(samples, condition):
     """Bracket the first crossing. Do not interpolate across missing readings."""
     for i, s in enumerate(samples):
@@ -144,12 +184,12 @@ def evaluate(status, timers):
 
 
 def audit(stream):
-    groups = defaultdict(lambda: ([], []))
+    groups = defaultdict(lambda: ([], [], []))
     for t, raw in stream:
         if raw[11:19] != b'r' + PREFIX + b'\x01' or not valid_frame(raw):
             continue
         f = Frame(t, raw)
-        status, timers = groups[f.device, raw[:4].hex()]
+        status, timers, power_samples = groups[f.device, raw[:4].hex()]
         if flags := f.read(0x17, 5):
             room = exhaust = None
             if data := f.read(0x38, 10):
@@ -164,9 +204,10 @@ def audit(stream):
                 hz10, output, power, run = (int.from_bytes(f.read(a, 2), 'little')
                                             for a in (0x2e9, 0x313, 0x321, 0x32f))
                 ramp = run == 0 and 0 < hz10 <= 1000 and output > 0 and power > 0
+                power_samples.append((t, run, hz10, output, power))
             timers.append(Timer(t, *struct.unpack('<HH', data), ramp))
     reports = []
-    for (device, recipient), (status, timers) in sorted(groups.items()):
+    for (device, recipient), (status, timers, power_samples) in sorted(groups.items()):
         status.sort(key=lambda x: x.time)
         timers.sort(key=lambda x: x.time)
         events = list(evaluate(status, timers))
@@ -177,6 +218,7 @@ def audit(stream):
             checks[key] = dict(matches=sum(seen), tested=len(seen))
         reports.append(dict(device=device, recipient=recipient, pairs=paired_counts(status, timers),
                             ramp=ramp_check(status, timers),
+                            early=early_check(status, power_samples),
                             complete_runs=len(events), checks=checks, events=events))
     return reports
 
